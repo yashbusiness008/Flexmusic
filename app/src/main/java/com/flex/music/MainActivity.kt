@@ -46,6 +46,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -221,7 +224,7 @@ private fun FlexApp(vm: FlexViewModel = viewModel()) {
             Scaffold(
                 modifier = if (showPlayer) Modifier.clearAndSetSemantics { invisibleToUser() } else Modifier,
                 containerColor = MaterialTheme.colorScheme.background,
-                snackbarHost = { SnackbarHost(snackbar) },
+                snackbarHost = { if (!showPlayer) SnackbarHost(snackbar) },
                 bottomBar = {
                     Column {
                         if (playback.track != null) {
@@ -304,6 +307,8 @@ private fun FlexApp(vm: FlexViewModel = viewModel()) {
                     .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) {
                     PlayerScreen(playback, library.likes, vm,
                         onBack = { showPlayer = false }, onQueue = { showQueue = true }, onAdd = { addTrack = it })
+                    if (showPlayer) SnackbarHost(snackbar,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 10.dp, vertical = 8.dp))
                 }
             }
         }
@@ -826,6 +831,8 @@ private fun MenuAction(label: String, icon: ImageVector, onClick: () -> Unit) {
 
 @Composable
 private fun SettingsScreen(state: LibraryState, scan: () -> Unit, importFiles: () -> Unit, accent: (Accent) -> Unit) {
+    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     Column {
         TopTitle("Settings")
         LazyColumn(contentPadding = PaddingValues(bottom = 20.dp)) {
@@ -854,9 +861,32 @@ private fun SettingsScreen(state: LibraryState, scan: () -> Unit, importFiles: (
             item { SectionTitle("About") }
             item {
                 Column(Modifier.padding(horizontal = 22.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Surface).padding(18.dp)) {
-                    Text("Flex 1.2", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Flex 1.2.1", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
                     Text("A local-first music player. No account, streaming service, or network connection required.", color = Muted)
+                }
+            }
+            item { SectionTitle("Credits") }
+            item {
+                Column(Modifier.padding(horizontal = 22.dp).fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp)).background(Surface).padding(18.dp)) {
+                    Text("Metrolist", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Metrolist Group and contributors", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(6.dp))
+                    Text("Architecture and design research reference · GPL-3.0 project",
+                        color = Muted, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = {
+                        runCatching { uriHandler.openUri("https://github.com/MetrolistGroup/Metrolist") }
+                            .onFailure { Toast.makeText(context, "No browser available", Toast.LENGTH_SHORT).show() }
+                    }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                        Icon(Icons.Rounded.OpenInNew, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("View project on GitHub")
+                    }
+                    HorizontalDivider(color = SurfaceHigh)
+                    Spacer(Modifier.height(12.dp))
+                    Text("Built with AndroidX", fontWeight = FontWeight.SemiBold)
+                    Text("Jetpack Compose and Media3", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

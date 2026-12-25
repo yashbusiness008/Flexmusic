@@ -3,6 +3,15 @@
 An independent, local-first music player implemented in Kotlin and Jetpack Compose / Material 3.
 Flex uses a charcoal palette, rounded tiles, and optional mint or lavender accents. It is not a clone of any other app.
 
+## Credits
+
+- [Metrolist](https://github.com/MetrolistGroup/Metrolist) — Metrolist Group and contributors (GPL-3.0). Acknowledged as an architectural and design research reference for Flex's future roadmap. No Metrolist source code, artwork or media extraction implementation is bundled in this version.
+- [Jetpack Compose](https://developer.android.com/jetpack/compose) and [AndroidX Media3](https://developer.android.com/media/media3) — actual UI and playback libraries used by Flex.
+
+## Version 1.2.1 — Credits
+
+Credits are now available in Settings → Credits. Also ensures in-app feedback is shown above the expanded player.
+
 ## Version 1.2 — Smooth performance
 
 Shorter page transitions and an independently layered full-screen player avoid animating layout height. A separate position stream updates only the seek/progress widgets; queue snapshots are rebuilt only on timeline/catalog changes. Track, album and playlist lookups use a prebuilt index. Search and sort work runs off the UI thread. Size-specific artwork decoding uses two workers and a bounded cache. The playback indicator uses a single draw-only animation and stops when covered. Palette changes are immediate to avoid invalidating the entire screen per frame.
@@ -40,7 +49,7 @@ Requires Android Studio with JDK 17, Android SDK platform 35, and Gradle 8.9. Th
 A Gradle wrapper binary is not included. To generate one after installing Gradle:
 `gradle wrapper --gradle-version 8.9`.
 
-A GitHub Actions workflow is included to build a debug APK and run unit tests when the project is pushed to a GitHub repository.
+A GitHub Actions workflow builds an optimized performance APK and runs unit tests when the project is pushed.
 
 ## First use
 
