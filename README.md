@@ -3,10 +3,18 @@
 An independent, local-first music player implemented in Kotlin and Jetpack Compose / Material 3.
 Flex uses a charcoal palette, rounded tiles, and optional mint or lavender accents. It is not a clone of any other app.
 
+## License
+
+Flex is licensed under the GNU General Public License v3.0 ([LICENSE](LICENSE)). The complete corresponding source, build instructions and [third-party notices](THIRD_PARTY_NOTICES.md) are available in this repository. The APK contains copies of the license and upstream source notices.
+
 ## Credits
 
-- [Metrolist](https://github.com/MetrolistGroup/Metrolist) — Metrolist Group and contributors (GPL-3.0). Acknowledged as an architectural and design research reference for Flex's future roadmap. No Metrolist source code, artwork or media extraction implementation is bundled in this version.
+- [Metrolist](https://github.com/MetrolistGroup/Metrolist) — Metrolist Group and contributors (GPL-3.0). Actual upstream LRC timestamp parsing, offset handling, and line-selection behavior are reused/adapted in Flex 2.0. See the pinned commit and specific source functions in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - [Jetpack Compose](https://developer.android.com/jetpack/compose) and [AndroidX Media3](https://developer.android.com/media/media3) — actual UI and playback libraries used by Flex.
+
+## Version 2.0.0 — Local synchronized lyrics
+
+In Now playing, tap **Lyrics → Import LRC** and choose your own UTF-8 timestamped LRC file (up to 256 KB). The file is stored privately per track, supports repeated timestamps and file offsets, and is highlighted automatically during playback. Tap a line to seek; replace or remove lyrics from the same sheet. The line selection is updated only when the active index changes. Existing performance improvements remain. No online lyric downloads or streaming are added.
 
 ## Version 1.2.1 — Credits
 

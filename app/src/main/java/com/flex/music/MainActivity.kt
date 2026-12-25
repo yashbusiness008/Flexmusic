@@ -1,5 +1,7 @@
 package com.flex.music
 
+import com.flex.music.lyrics.LocalLyricsPanel
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -186,6 +188,7 @@ private fun FlexApp(vm: FlexViewModel = viewModel()) {
     var collectionId by rememberSaveable { mutableStateOf("") }
     var showPlayer by rememberSaveable { mutableStateOf(false) }
     var showQueue by rememberSaveable { mutableStateOf(false) }
+    var lyricsTrack by remember { mutableStateOf<Track?>(null) }
     var playlistDialog by remember { mutableStateOf(false) }
     var addTrack by remember { mutableStateOf<Track?>(null) }
     var selectedTrack by remember { mutableStateOf<Track?>(null) }
@@ -208,8 +211,12 @@ private fun FlexApp(vm: FlexViewModel = viewModel()) {
     LaunchedEffect(message) {
         message?.let { snackbar.showSnackbar(it); vm.clearMessage() }
     }
-    BackHandler(showQueue || showPlayer || collectionKind != null) {
+    LaunchedEffect(playback.track?.id) {
+        if (lyricsTrack?.id != playback.track?.id) lyricsTrack = null
+    }
+    BackHandler(lyricsTrack != null || showQueue || showPlayer || collectionKind != null) {
         when {
+            lyricsTrack != null -> lyricsTrack = null
             showQueue -> showQueue = false
             showPlayer -> showPlayer = false
             else -> backCollection()
@@ -306,13 +313,22 @@ private fun FlexApp(vm: FlexViewModel = viewModel()) {
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) {
                     PlayerScreen(playback, library.likes, vm,
-                        onBack = { showPlayer = false }, onQueue = { showQueue = true }, onAdd = { addTrack = it })
+                        onBack = { showPlayer = false }, onQueue = { showQueue = true }, onAdd = { addTrack = it },
+                        onLyrics = { lyricsTrack = it })
                     if (showPlayer) SnackbarHost(snackbar,
                         modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 10.dp, vertical = 8.dp))
                 }
             }
         }
 
+        lyricsTrack?.let { track ->
+            if (track.id == playback.track?.id) {
+                ModalBottomSheet(onDismissRequest = { lyricsTrack = null },
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+                    key(track.id) { LocalLyricsPanel(track, vm.position, vm::seek) }
+                }
+            }
+        }
         selectedTrack?.let { track ->
             ModalBottomSheet(onDismissRequest = { selectedTrack = null }) {
                 Row(Modifier.padding(horizontal = 24.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -734,7 +750,7 @@ private fun PlayerSeekBar(trackId: String, duration: Long, playing: Boolean, pos
 
 @Composable
 private fun PlayerScreen(state: PlaybackState, likes: Set<String>, vm: FlexViewModel,
-    onBack: () -> Unit, onQueue: () -> Unit, onAdd: (Track) -> Unit) {
+    onBack: () -> Unit, onQueue: () -> Unit, onAdd: (Track) -> Unit, onLyrics: (Track) -> Unit) {
     val track = state.track
     val coverScale by animateFloatAsState(if (state.playing) 1f else .94f,
         tween(200, easing = FastOutSlowInEasing), label = "Player artwork scale")
@@ -813,6 +829,7 @@ private fun PlayerScreen(state: PlaybackState, likes: Set<String>, vm: FlexViewM
                     TextButton(onClick = onQueue) {
                         Icon(Icons.Rounded.QueueMusic, null); Spacer(Modifier.width(6.dp)); Text("Queue")
                     }
+                    TextButton(onClick = { onLyrics(track) }) { Text("Lyrics") }
                 }
             }
         }
@@ -861,7 +878,7 @@ private fun SettingsScreen(state: LibraryState, scan: () -> Unit, importFiles: (
             item { SectionTitle("About") }
             item {
                 Column(Modifier.padding(horizontal = 22.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Surface).padding(18.dp)) {
-                    Text("Flex 1.2.1", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Flex 2.0.0", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
                     Text("A local-first music player. No account, streaming service, or network connection required.", color = Muted)
                 }
@@ -873,7 +890,7 @@ private fun SettingsScreen(state: LibraryState, scan: () -> Unit, importFiles: (
                     Text("Metrolist", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("Metrolist Group and contributors", color = Muted, style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(6.dp))
-                    Text("Architecture and design research reference · GPL-3.0 project",
+                    Text("LRC timestamp parsing, offset handling and line sync adapted from Metrolist · GPL-3.0",
                         color = Muted, style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = {
                         runCatching { uriHandler.openUri("https://github.com/MetrolistGroup/Metrolist") }
@@ -882,6 +899,18 @@ private fun SettingsScreen(state: LibraryState, scan: () -> Unit, importFiles: (
                         Icon(Icons.Rounded.OpenInNew, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("View project on GitHub")
+                    }
+                    HorizontalDivider(color = SurfaceHigh)
+                    Spacer(Modifier.height(12.dp))
+                    Text("Flex source and license", fontWeight = FontWeight.SemiBold)
+                    Text("GPL-3.0 · Copyright notices included in the source and APK", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = {
+                        runCatching { uriHandler.openUri("https://github.com/yashbusiness008/Flexmusic") }
+                            .onFailure { Toast.makeText(context, "No browser available", Toast.LENGTH_SHORT).show() }
+                    }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                        Icon(Icons.Rounded.OpenInNew, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("View Flex source")
                     }
                     HorizontalDivider(color = SurfaceHigh)
                     Spacer(Modifier.height(12.dp))
