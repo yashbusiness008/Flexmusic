@@ -3,6 +3,10 @@
 An independent, local-first music player implemented in Kotlin and Jetpack Compose / Material 3.
 Flex uses a charcoal palette, rounded tiles, and optional mint or lavender accents. It is not a clone of any other app.
 
+## Version 1.1 — Motion update
+
+Animated page navigation and mini-player expansion, springy navigation and row interactions, play/pause and favorite transitions, artwork crossfades, eased seek progress and accent colors. The playback indicator is decorative and not audio-reactive. The status bar now uses light system icons on the dark theme.
+
 ## Features
 
 - Home: imported audio, device scan, recently played tracks, albums and songs.
@@ -38,4 +42,4 @@ Choose **Import files** to select your audio files via Android's system file pic
 
 ## Verification status
 
-Source project only: the creation environment does not include the Android SDK or Gradle, so the Kotlin/Android build, on-device playback, and UI have not been compiled or exercised here. Unit tests and the CI recipe are provided for local verification. This archive is not an APK.
+GitHub Actions compiles the app, runs its JVM unit tests, and uploads a debug APK. Playback and visual motion should also be verified on a physical Android device. Debug builds from fresh runners can use different signing keys; Android requires matching signing keys to install a new build over an existing app.
