@@ -1,1 +1,41 @@
-# Flexmusic
+# Flex — Android music player
+
+An independent, local-first music player implemented in Kotlin and Jetpack Compose / Material 3.
+Flex uses a charcoal palette, rounded tiles, and optional mint or lavender accents. It is not a clone of any other app.
+
+## Features
+
+- Home: imported audio, device scan, recently played tracks, albums and songs.
+- Search: local songs, artists and album names.
+- Library: likes, recent history, user-created playlists, and local audio.
+- Album/playlist view: play and shuffle, filter and sort, and remove playlist entries without deleting files.
+- Player: embedded artwork (with original abstract fallback), seek, previous/next, play/pause, shuffle, repeat, queue, likes and playlist actions.
+- Media3 ExoPlayer and MediaSessionService for background playback and system transport controls.
+- Local persistence for imported document URIs, playlists, likes, recents and accent.
+- No Internet permission, remote streaming or bundled music. Import your own audio files or grant permission to scan your device.
+
+## Build
+
+Requires Android Studio with JDK 17, Android SDK platform 35, and Gradle 8.9. The project uses Android Gradle Plugin 8.7.3 and Kotlin 2.0.21.
+
+1. Extract this archive. Open the `Flex-Android` folder as a project in Android Studio.
+2. If prompted, choose JDK 17 and Gradle 8.9. Install Android SDK 35 in SDK Manager.
+3. Sync Gradle, then select an emulator or connected phone and click Run.
+4. Alternatively, with Gradle 8.9 installed:
+   ```sh
+   gradle :app:testDebugUnitTest :app:assembleDebug
+   ```
+   APK: `app/build/outputs/apk/debug/app-debug.apk`.
+
+A Gradle wrapper binary is not included. To generate one after installing Gradle:
+`gradle wrapper --gradle-version 8.9`.
+
+A GitHub Actions workflow is included to build a debug APK and run unit tests when the project is pushed to a GitHub repository.
+
+## First use
+
+Choose **Import files** to select your audio files via Android's system file picker, or **Scan device** to request music-library permission. On Android 13 and later Flex requests the audio-only permission. You can still import files without that permission. Files remain in their original storage locations. The Android document provider must continue granting access to imported files; moved, removed or revoked files may no longer play.
+
+## Verification status
+
+Source project only: the creation environment does not include the Android SDK or Gradle, so the Kotlin/Android build, on-device playback, and UI have not been compiled or exercised here. Unit tests and the CI recipe are provided for local verification. This archive is not an APK.

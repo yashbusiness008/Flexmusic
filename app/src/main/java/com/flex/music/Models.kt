@@ -1,0 +1,37 @@
+package com.flex.music
+
+data class Track(
+    val id: String,
+    val uri: String,
+    val title: String,
+    val artist: String,
+    val album: String,
+    val durationMs: Long = 0L
+)
+data class FlexPlaylist(val id: String, val name: String, val trackIds: List<String> = emptyList())
+data class Album(val key: String, val name: String, val artist: String, val tracks: List<Track>)
+enum class SortOrder(val label: String) { DEFAULT("Added"), TITLE("Title"), ARTIST("Artist") }
+enum class Accent(val label: String) { MINT("Mint"), LAVENDER("Lavender") }
+
+fun albumsOf(tracks: List<Track>): List<Album> =
+    tracks.groupBy { "${it.album}\u0000${it.artist}" }.map { (key, group) ->
+        Album(key, group.first().album, group.first().artist, group)
+    }.sortedBy { it.name.lowercase() }
+
+fun searchTracks(tracks: List<Track>, query: String): List<Track> {
+    val q = query.trim()
+    if (q.isEmpty()) return tracks
+    return tracks.filter { listOf(it.title, it.artist, it.album).any { value -> value.contains(q, ignoreCase = true) } }
+}
+
+fun sortTracks(tracks: List<Track>, order: SortOrder): List<Track> = when (order) {
+    SortOrder.DEFAULT -> tracks
+    SortOrder.TITLE -> tracks.sortedBy { it.title.lowercase() }
+    SortOrder.ARTIST -> tracks.sortedWith(compareBy({ it.artist.lowercase() }, { it.title.lowercase() }))
+}
+
+fun formatTime(ms: Long): String {
+    val seconds = ms.coerceAtLeast(0L) / 1000
+    return if (seconds >= 3600) "%d:%02d:%02d".format(seconds / 3600, (seconds / 60) % 60, seconds % 60)
+    else "%d:%02d".format(seconds / 60, seconds % 60)
+}
