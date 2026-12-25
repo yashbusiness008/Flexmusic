@@ -2,13 +2,18 @@ package com.flex.music
 
 import com.flex.music.upstream.fuzzySearchFields
 
+data class OnlineMedia(val licenseCode: String, val source: String, val landingUrl: String, val licenseUrl: String) {
+    val licenseLabel: String get() = if (licenseCode == "cc0") "CC0" else "Public domain"
+}
+
 data class Track(
     val id: String,
     val uri: String,
     val title: String,
     val artist: String,
     val album: String,
-    val durationMs: Long = 0L
+    val durationMs: Long = 0L,
+    val online: OnlineMedia? = null
 )
 data class FlexPlaylist(val id: String, val name: String, val trackIds: List<String> = emptyList())
 data class Album(val key: String, val name: String, val artist: String, val tracks: List<Track>)

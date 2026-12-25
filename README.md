@@ -1,6 +1,6 @@
 # Flex — Android music player
 
-An independent, local-first music player implemented in Kotlin and Jetpack Compose / Material 3.
+An independent, local-first music player with optional public-domain/CC0 online streaming, implemented in Kotlin and Jetpack Compose / Material 3.
 Flex uses a charcoal palette, rounded tiles, and optional mint or lavender accents. It is not a clone of any other app.
 
 ## License
@@ -20,6 +20,18 @@ Flex is licensed under the GNU General Public License v3.0 ([LICENSE](LICENSE)).
 - [SponsorBlock](https://sponsor.ajay.app/) — ajayyy and contributors; merged timestamp ranges adapted from the [source](https://github.com/ajayyy/SponsorBlock).
 
 Full source revisions, license terms and exact changes are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [licenses/](licenses/).
+
+- [Openverse](https://openverse.org/) — open music catalog metadata via the [public API](https://api.openverse.org/v1/). No Openverse source code or recordings are bundled.
+
+## Version 2.2.0 — Online music
+
+Home → **Browse online music**, or Search → **Online**, lets you search Openverse for music marked public domain (PDM) or CC0. Results are limited to music, HTTPS direct audio files, accepted license evidence, and non-sensitive catalog results. Tap a result to view its creator, source and license links, then Play. The current metadata is rechecked before starting a selected online track. The provider serves the actual audio via Media3.
+
+- Search requests happen only when submitted. Flex sends the query to Openverse; the selected audio provider receives streaming requests. No account, API credential, tracking SDK or background catalog scraping is added. Internet access is needed for online search and playback; local files still work offline.
+- Public-domain and CC0 status is based on Openverse's metadata, which can be inaccurate; check the source and rights before using a recording. The app does not include every commercial song, lyrics downloads, DRM bypass, or music-service stream extraction.
+- Played recordings are saved as library references, not offline audio downloads. They can be liked or added to playlists. Selecting an online recording streams it individually after a metadata check; local bulk play/shuffle does not silently enqueue saved online URLs. Explicitly added online queue items are checked on addition.
+- Online artwork uses the existing original fallback to avoid fetching audio merely to read embedded cover art. The mini player and full player show buffering status. 
+- The API requires internet access and may rate-limit requests; media hosts may remove files or use unsupported formats. Search parser tests use synthetic metadata, not downloaded audio. Real-device playback and live catalog availability must still be tested.
 
 ## Version 2.1.0 — Local playback tools and search
 
@@ -58,7 +70,7 @@ Animated page navigation and mini-player expansion, springy navigation and row i
 - Player: embedded artwork (with original abstract fallback), seek, previous/next, play/pause, shuffle, repeat, queue, likes and playlist actions.
 - Media3 ExoPlayer and MediaSessionService for background playback and system transport controls.
 - Local persistence for imported document URIs, playlists, likes, recents and accent.
-- No Internet permission, remote streaming or bundled music. Import your own audio files or grant permission to scan your device.
+- Local file playback works offline. Optional public-domain/CC0 catalog search and streaming use HTTPS; no bundled music.
 
 ## Build
 
@@ -80,7 +92,7 @@ A GitHub Actions workflow builds an optimized performance APK and runs unit test
 
 ## First use
 
-Choose **Import files** to select your audio files via Android's system file picker, or **Scan device** to request music-library permission. On Android 13 and later Flex requests the audio-only permission. You can still import files without that permission. Files remain in their original storage locations. The Android document provider must continue granting access to imported files; moved, removed or revoked files may no longer play.
+Choose **Browse online music** to search the open catalog, **Import files** to select your audio files via Android's system file picker, or **Scan device** to request music-library permission. On Android 13 and later Flex requests the audio-only permission. You can still import files without that permission. Files remain in their original storage locations. The Android document provider must continue granting access to imported files; moved, removed or revoked files may no longer play.
 
 ## Verification status
 

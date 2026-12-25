@@ -184,6 +184,7 @@ private fun FlexApp(vm: FlexViewModel = viewModel()) {
     val playback by vm.playback.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.HOME.name) }
+    var searchOnline by rememberSaveable { mutableStateOf(true) }
     var collectionKind by rememberSaveable { mutableStateOf<String?>(null) }
     var collectionId by rememberSaveable { mutableStateOf("") }
     var showPlayer by rememberSaveable { mutableStateOf(false) }
@@ -290,8 +291,10 @@ private fun FlexApp(vm: FlexViewModel = viewModel()) {
                                         onRemove = if (kind == "playlist") ({ vm.removeFromPlaylist(collection.id, it) }) else null)
                                 }
                                 is FlexDestination.Browse -> when (screen.tab) {
-                                    Tab.HOME -> HomeScreen(library, playback.track?.id, importAudio, scan, openCollection, playTrack) { selectedTrack = it }
-                                    Tab.SEARCH -> SearchScreen(library, playback.track?.id, openCollection, playTrack) { selectedTrack = it }
+                                    Tab.HOME -> HomeScreen(library, playback.track?.id, importAudio, scan, openCollection, playTrack,
+                                        onOnline = { searchOnline = true; tab = Tab.SEARCH.name; backCollection() }) { selectedTrack = it }
+                                    Tab.SEARCH -> SearchScreen(library, playback.track?.id, vm, searchOnline, { searchOnline = it },
+                                        openCollection, playTrack) { selectedTrack = it }
                                     Tab.LIBRARY -> LibraryScreen(library, importAudio, { playlistDialog = true }, openCollection)
                                     Tab.SETTINGS -> SettingsScreen(library, scan, importAudio, vm::setAccent)
                                 }
@@ -423,7 +426,7 @@ private fun SectionTitle(title: String, action: String? = null, onClick: (() -> 
 
 @Composable
 private fun HomeScreen(state: LibraryState, current: String?, onImport: () -> Unit, onScan: () -> Unit,
-    openCollection: (Collection) -> Unit, onTrack: (List<Track>, Int) -> Unit, onMenu: (Track) -> Unit) {
+    openCollection: (Collection) -> Unit, onTrack: (List<Track>, Int) -> Unit, onOnline: () -> Unit, onMenu: (Track) -> Unit) {
     val albums = state.albums
     val byId = state.byId
     val recent = state.recents.mapNotNull(byId::get)
@@ -446,7 +449,7 @@ private fun HomeScreen(state: LibraryState, current: String?, onImport: () -> Un
                         Text("Your music", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.height(10.dp))
-                    Text(if (state.tracks.isEmpty()) "Bring your audio files into Flex." else "${state.tracks.size} songs · ${albums.size} albums",
+                    Text(if (state.tracks.isEmpty()) "Browse music online or bring your audio files into Flex." else "${state.tracks.size} songs · ${albums.size} albums",
                         color = Muted, style = MaterialTheme.typography.bodyLarge)
                     Spacer(Modifier.height(18.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -454,6 +457,10 @@ private fun HomeScreen(state: LibraryState, current: String?, onImport: () -> Un
                             Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Import files")
                         }
                         OutlinedButton(onClick = onScan) { Text("Scan device") }
+                    }
+                    TextButton(onClick = onOnline, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                        Icon(Icons.Rounded.Search, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp)); Text("Browse online music")
                     }
                 }
             }
@@ -476,7 +483,7 @@ private fun HomeScreen(state: LibraryState, current: String?, onImport: () -> Un
                 items(state.tracks.take(10), key = { "all:${it.id}" }) { track ->
                     TrackRow(track, current == track.id, { onTrack(state.tracks, state.tracks.indexOf(track)) }, { onMenu(track) })
                 }
-            } else if (!state.loading) item { EmptyPanel("No songs yet", "Import audio files or scan device music to start listening.", Icons.Rounded.MusicNote) }
+            } else if (!state.loading) item { EmptyPanel("No songs yet", "Browse online or import audio files to start listening.", Icons.Rounded.MusicNote) }
         }
     }
 }
@@ -492,7 +499,22 @@ private fun AlbumCard(album: Album, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SearchScreen(state: LibraryState, current: String?, onCollection: (Collection) -> Unit,
+private fun SearchScreen(state: LibraryState, current: String?, vm: FlexViewModel, online: Boolean,
+    setOnline: (Boolean) -> Unit, onCollection: (Collection) -> Unit,
+    onTrack: (List<Track>, Int) -> Unit, onMenu: (Track) -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        TopTitle("Search")
+        Row(Modifier.padding(horizontal = 22.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FilterChip(selected = online, onClick = { setOnline(true) }, label = { Text("Online") })
+            FilterChip(selected = !online, onClick = { setOnline(false) }, label = { Text("Library") })
+        }
+        if (online) OnlineSearchPanel(vm, current) { onTrack(listOf(it), 0) }
+        else LibrarySearchResults(state, current, onCollection, onTrack, onMenu)
+    }
+}
+
+@Composable
+private fun LibrarySearchResults(state: LibraryState, current: String?, onCollection: (Collection) -> Unit,
     onTrack: (List<Track>, Int) -> Unit, onMenu: (Track) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     // Filter and group large libraries off the main thread, cancelling old
@@ -510,8 +532,7 @@ private fun SearchScreen(state: LibraryState, current: String?, onCollection: (C
     val results = found.tracks
     val albums = found.albums
     Column {
-        TopTitle("Search")
-        SearchBox(query, { query = it }, "Songs, artists, albums")
+        SearchBox(query, { query = it }, "Saved songs, artists, albums")
         LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
             if (results.isEmpty()) item { EmptyPanel(if (query.isBlank()) "Your library is empty" else "No matches",
                 if (query.isBlank()) "Import music from Home first." else "Try a different name.", Icons.Rounded.Search) }
@@ -550,7 +571,7 @@ private fun LibraryScreen(state: LibraryState, onImport: () -> Unit, create: () 
                 Column(Modifier.padding(horizontal = 22.dp).clip(RoundedCornerShape(24.dp)).background(Surface)) {
                     LibraryRow("Liked songs", "${state.likes.count { id -> state.byId.containsKey(id) }} songs", Icons.Rounded.Favorite) { open(Collection("likes")) }
                     LibraryRow("Recently played", "Listening history", Icons.Rounded.History) { open(Collection("recent")) }
-                    LibraryRow("All songs", "${state.tracks.size} local tracks", Icons.Rounded.Folder) { open(Collection("all")) }
+                    LibraryRow("All songs", "${state.tracks.size} saved songs", Icons.Rounded.Folder) { open(Collection("all")) }
                 }
             }
             item { SectionTitle("Your playlists", "New", create) }
@@ -655,7 +676,7 @@ private fun TrackRow(track: Track, isCurrent: Boolean, onClick: () -> Unit, onMe
         Column(Modifier.weight(1f)) {
             Text(track.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = titleColor)
-            Text(track.artist, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track.artist + if (track.online != null) " · Online" else "", color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (track.durationMs > 0) Text(formatTime(track.durationMs), color = Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 5.dp))
         if (onMenu != null) IconButton(onClick = onMenu) { Icon(Icons.Rounded.MoreVert, "Options for ${track.title}", tint = Muted) }
@@ -685,15 +706,16 @@ private fun MiniPlayer(state: PlaybackState, positions: StateFlow<Long>, hidden:
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
                 Text(track.title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(track.artist, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (state.buffering) "Buffering…" else track.artist, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             PlayingIndicator(state.playing, visible = !hidden)
             IconButton(onClick = toggle, colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary)) {
-                PlayPauseGlyph(state.playing, 24.dp)
+                PlayPauseGlyph(state.playing || state.buffering, 24.dp)
             }
             IconButton(onClick = next) { Icon(Icons.Rounded.SkipNext, "Next") }
         }
-        if (state.duration > 0) {
+        if (state.buffering && !hidden) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
+        else if (state.duration > 0) {
             if (!hidden) MiniProgress(track.id, positions, state.duration, state.playing)
             else Spacer(Modifier.height(2.dp))
         }
@@ -800,6 +822,12 @@ private fun PlayerScreen(state: PlaybackState, likes: Set<String>, vm: FlexViewM
                     }
                 }
             }
+            if (state.buffering) item("buffering") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 26.dp)) {
+                    Text("Buffering…", color = Muted, style = MaterialTheme.typography.labelSmall)
+                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 5.dp))
+                }
+            }
             item("seekbar") { PlayerSeekBar(track.id, state.duration, state.playing, vm.position, vm::seek) }
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
@@ -810,7 +838,7 @@ private fun PlayerScreen(state: PlaybackState, likes: Set<String>, vm: FlexViewM
                     }
                     IconButton(onClick = vm::previous) { Icon(Icons.Rounded.SkipPrevious, "Previous", Modifier.size(34.dp)) }
                     FilledIconButton(onClick = vm::togglePlay, modifier = Modifier.size(82.dp), shape = RoundedCornerShape(playRadius)) {
-                        PlayPauseGlyph(state.playing, 43.dp)
+                        PlayPauseGlyph(state.playing || state.buffering, 43.dp)
                     }
                     IconButton(onClick = vm::next) { Icon(Icons.Rounded.SkipNext, "Next", Modifier.size(34.dp)) }
                     IconButton(onClick = vm::cycleRepeat) {
@@ -833,6 +861,11 @@ private fun PlayerScreen(state: PlaybackState, likes: Set<String>, vm: FlexViewM
                 }
             }
             item("playback-tools") { PlayerTools(track, state.duration) }
+            track.online?.let { info ->
+                item("online-attribution") {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 26.dp, vertical = 8.dp)) { OnlineAttribution(info) }
+                }
+            }
         }
     }
 }
@@ -884,9 +917,9 @@ private fun SettingsScreen(state: LibraryState, scan: () -> Unit, importFiles: (
             item { SectionTitle("About") }
             item {
                 Column(Modifier.padding(horizontal = 22.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Surface).padding(18.dp)) {
-                    Text("Flex 2.1.0", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Flex 2.2.0", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
-                    Text("A local-first music player. No account, streaming service, or network connection required.", color = Muted)
+                    Text("Local files work offline. Online search and streaming use Openverse and the recording provider; no account required.", color = Muted)
                 }
             }
             item { SectionTitle("Credits") }
@@ -984,6 +1017,14 @@ private fun SettingsScreen(state: LibraryState, scan: () -> Unit, importFiles: (
                         Icon(Icons.Rounded.OpenInNew, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp)); Text("View project")
                     }
+                    HorizontalDivider(color = SurfaceHigh)
+                    Spacer(Modifier.height(12.dp))
+                    Text("Openverse", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Open catalog API · public domain and CC0 metadata", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = {
+                        runCatching { uriHandler.openUri("https://openverse.org") }
+                            .onFailure { Toast.makeText(context, "No browser available", Toast.LENGTH_SHORT).show() }
+                    }, contentPadding = PaddingValues(horizontal = 0.dp)) { Text("View catalog project") }
                     HorizontalDivider(color = SurfaceHigh)
                     Spacer(Modifier.height(12.dp))
                     Text("Flex source and license", fontWeight = FontWeight.SemiBold)

@@ -52,7 +52,8 @@ private val colors = listOf(
 @Composable
 fun Artwork(track: Track?, modifier: Modifier = Modifier, corner: Int = 16, sizeHint: Int = 192) {
     val context = LocalContext.current.applicationContext
-    val uri = track?.uri
+    // Do not open a network audio stream just to obtain artwork for list rows.
+    val uri = track?.takeIf { it.online == null && !it.uri.startsWith("https://") }?.uri
     val target = sizeHint.coerceIn(96, 960)
     val cacheKey = uri?.let { "$target:$it" }
     val initial = remember(cacheKey) { cacheKey?.let(cache::get) }

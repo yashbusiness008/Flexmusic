@@ -18,6 +18,17 @@ class LocalLibrary(private val context: Context) {
         (0 until array.length()).mapNotNull { i -> runCatching { decodeTrack(array.getJSONObject(i)) }.getOrNull() }
     }
 
+    fun onlineTracks(): List<Track> = jsonArray("online_tracks").let { array ->
+        (0 until array.length()).mapNotNull { i -> runCatching { decodeTrack(array.getJSONObject(i)) }.getOrNull() }
+            .filter { it.online != null && it.id.startsWith("openverse:") }
+    }
+
+    fun saveOnlineTracks(tracks: List<Track>) {
+        prefs.edit().putString("online_tracks", JSONArray().apply {
+            tracks.filter { it.online != null }.forEach { put(encodeTrack(it)) }
+        }.toString()).apply()
+    }
+
     fun scanDevice(): List<Track> {
         val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         val columns = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE,
@@ -89,8 +100,16 @@ class LocalLibrary(private val context: Context) {
     }
 
     private fun encodeTrack(t: Track) = JSONObject().put("id", t.id).put("uri", t.uri).put("title", t.title)
-        .put("artist", t.artist).put("album", t.album).put("duration", t.durationMs)
-    private fun decodeTrack(j: JSONObject) = Track(j.getString("id"), j.getString("uri"), j.getString("title"),
-        j.getString("artist"), j.getString("album"), j.optLong("duration"))
+        .put("artist", t.artist).put("album", t.album).put("duration", t.durationMs).apply {
+            t.online?.let { put("online", JSONObject().put("license", it.licenseCode)
+                .put("source", it.source).put("landing", it.landingUrl).put("licenseUrl", it.licenseUrl)) }
+        }
+    private fun decodeTrack(j: JSONObject): Track {
+        val online = j.optJSONObject("online")?.let {
+            OnlineMedia(it.getString("license"), it.getString("source"), it.getString("landing"), it.getString("licenseUrl"))
+        }
+        return Track(j.getString("id"), j.getString("uri"), j.getString("title"),
+            j.getString("artist"), j.getString("album"), j.optLong("duration"), online)
+    }
     private fun clean(value: String?, fallback: String) = value?.takeUnless { it.isBlank() || it == "<unknown>" } ?: fallback
 }

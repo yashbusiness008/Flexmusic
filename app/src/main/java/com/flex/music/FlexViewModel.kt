@@ -18,6 +18,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -47,7 +48,8 @@ data class LibraryState(
 data class PlaybackState(
     val ready: Boolean = false, val track: Track? = null, val playing: Boolean = false,
     val duration: Long = 0, val shuffle: Boolean = false,
-    val repeat: Int = Player.REPEAT_MODE_OFF, val queue: List<Track> = emptyList(), val index: Int = -1
+    val repeat: Int = Player.REPEAT_MODE_OFF, val queue: List<Track> = emptyList(), val index: Int = -1,
+    val buffering: Boolean = false
 )
 
 fun audioPermission(): String = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
@@ -66,6 +68,9 @@ class FlexViewModel(application: Application) : AndroidViewModel(application) {
     private val _position = MutableStateFlow(0L)
     val position = _position.asStateFlow()
     private var playJob: Job? = null
+    private var onlineSearchJob: Job? = null
+    private val _onlineSearch = MutableStateFlow(OpenMusicResult())
+    internal val onlineSearch = _onlineSearch.asStateFlow()
     private val _message = MutableStateFlow<String?>(null)
     val message = _message.asStateFlow()
 
@@ -78,7 +83,9 @@ class FlexViewModel(application: Application) : AndroidViewModel(application) {
             syncPlayback(rebuildQueue = events.contains(Player.EVENT_TIMELINE_CHANGED))
         }
         override fun onPlayerError(error: PlaybackException) {
-            _message.value = "Can't play this audio file. Check that it is available and supported."
+            _message.value = if (playback.value.track?.online != null)
+                "Couldn't stream this recording. Check the connection or try another source."
+                else "Can't play this audio file. Check that it is available and supported."
         }
     }
 
@@ -113,7 +120,7 @@ class FlexViewModel(application: Application) : AndroidViewModel(application) {
             val result = withContext(Dispatchers.IO) {
                 val imports = repo.imported()
                 val device = if (hasPermission()) runCatching { repo.scanDevice() } else Result.success(emptyList())
-                Pair(catalogOf((imports + device.getOrDefault(emptyList())).distinctBy { it.id }), device.isFailure)
+                Pair(catalogOf((imports + device.getOrDefault(emptyList()) + repo.onlineTracks()).distinctBy { it.id }), device.isFailure)
             }
             _library.update { it.copy(catalog = result.first, loading = false) }
             syncPlayback(rebuildQueue = true)
@@ -140,7 +147,7 @@ class FlexViewModel(application: Application) : AndroidViewModel(application) {
                 val imports = (added + existing).distinctBy { it.id }
                 repo.saveImports(imports)
                 val device = if (hasPermission()) runCatching { repo.scanDevice() }.getOrDefault(emptyList()) else emptyList()
-                Triple(catalogOf((imports + device).distinctBy { it.id }), added.count { it.id !in existingIds }, uris.distinct().size - added.size)
+                Triple(catalogOf((imports + device + repo.onlineTracks()).distinctBy { it.id }), added.count { it.id !in existingIds }, uris.distinct().size - added.size)
             }
             _library.update { it.copy(catalog = result.first, loading = false) }
             syncPlayback(rebuildQueue = true)
@@ -149,6 +156,49 @@ class FlexViewModel(application: Application) : AndroidViewModel(application) {
                 result.second == 0 -> "These files are already in your library."
                 else -> "${result.second} audio file(s) imported."
             }
+        }
+    }
+
+    fun searchOnline(query: String) {
+        val q = query.trim().take(120)
+        if (q.isBlank()) return
+        onlineSearchJob?.cancel()
+        _onlineSearch.value = OpenMusicResult(query = q, loading = true)
+        onlineSearchJob = viewModelScope.launch {
+            try {
+                _onlineSearch.value = OpenMusicResult(tracks = OpenMusicCatalog.search(q), query = q)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _onlineSearch.value = OpenMusicResult(query = q,
+                    error = "Online search unavailable. Check your connection or wait before retrying.")
+            }
+        }
+    }
+
+    private suspend fun rememberOnlineTrack(track: Track) {
+        mutex.withLock {
+            val catalog = withContext(Dispatchers.IO) {
+                val stored = (listOf(track) + repo.onlineTracks()).distinctBy { it.id }
+                repo.saveOnlineTracks(stored)
+                catalogOf((_library.value.tracks.filter { it.online == null } + stored).distinctBy { it.id })
+            }
+            _library.update { it.copy(catalog = catalog) }
+        }
+    }
+
+    private suspend fun verifiedOnlineTrack(track: Track): Track? {
+        _message.value = "Checking online recording and license…"
+        return try {
+            val verified = OpenMusicCatalog.resolve(track)
+            rememberOnlineTrack(verified)
+            _message.value = null
+            verified
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            _message.value = "This recording is unavailable or its public-domain / CC0 status could not be verified."
+            null
         }
     }
 
@@ -179,7 +229,8 @@ class FlexViewModel(application: Application) : AndroidViewModel(application) {
             (0 until p.mediaItemCount).map { fromMediaItem(p.getMediaItemAt(it)) }
         else previous.queue
         _playback.value = PlaybackState(true, track, p.isPlaying,
-            duration, p.shuffleModeEnabled, p.repeatMode, queue, if (track == null) -1 else p.currentMediaItemIndex)
+            duration, p.shuffleModeEnabled, p.repeatMode, queue, if (track == null) -1 else p.currentMediaItemIndex,
+            buffering = p.playWhenReady && p.playbackState == Player.STATE_BUFFERING)
         updatePosition(p)
         if (p.isPlaying && track != null && _library.value.recents.firstOrNull() != track.id) {
             val list = (listOf(track.id) + _library.value.recents.filterNot { it == track.id }).take(100)
@@ -193,12 +244,20 @@ class FlexViewModel(application: Application) : AndroidViewModel(application) {
         val p = controller ?: run { _message.value = "Audio service is connecting. Try again shortly."; return }
         playJob?.cancel()
         playJob = viewModelScope.launch {
-            // Building large MediaItem queues is CPU work; keep it off the UI thread.
+            val selected = if (shuffle) tracks.filter { it.online == null }.ifEmpty { tracks }.random()
+                else tracks[index.coerceIn(tracks.indices)]
+            // Check the current catalog license before each explicitly selected online track.
+            // Bulk local queues never silently enqueue stale online URLs.
+            val playable = if (selected.online != null) {
+                listOf(verifiedOnlineTrack(selected) ?: return@launch)
+            } else tracks.filter { it.online == null }
+            if (playable.isEmpty()) return@launch
             val items = withContext(Dispatchers.Default) {
-                (if (shuffle) tracks.shuffled() else tracks).map(::toMediaItem)
+                (if (shuffle && playable.size > 1) playable.shuffled() else playable).map(::toMediaItem)
             }
-            p.shuffleModeEnabled = shuffle
-            p.setMediaItems(items, if (shuffle) 0 else index.coerceIn(items.indices), 0L)
+            p.shuffleModeEnabled = shuffle && playable.size > 1
+            val start = if (shuffle) 0 else playable.indexOfFirst { it.id == selected.id }.coerceAtLeast(0)
+            p.setMediaItems(items, start, 0L)
             p.prepare()
             p.play()
             syncPlayback(rebuildQueue = true)
@@ -229,8 +288,16 @@ class FlexViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun addToQueue(t: Track) {
         val p = controller ?: run { _message.value = "Audio service is connecting."; return }
-        p.addMediaItem(toMediaItem(t))
-        _message.value = "Added to queue"
+        if (t.online == null) {
+            p.addMediaItem(toMediaItem(t))
+            _message.value = "Added to queue"
+        } else viewModelScope.launch {
+            val verified = verifiedOnlineTrack(t) ?: return@launch
+            if (controller === p) {
+                p.addMediaItem(toMediaItem(verified))
+                _message.value = "Added online recording to queue"
+            }
+        }
     }
     fun toggleLike(t: Track) {
         val ids = _library.value.likes.toMutableSet().apply { if (!add(t.id)) remove(t.id) }.toSet()
