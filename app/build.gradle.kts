@@ -13,6 +13,19 @@ android {
         versionCode = 3
         versionName = "1.2.0"
     }
+    // Release-like APK for performance testing, without a production signing key.
+    // Keep the normal release signing configuration untouched.
+    buildTypes {
+        create("performance") {
+            initWith(getByName("release"))
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

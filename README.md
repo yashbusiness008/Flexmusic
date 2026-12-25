@@ -7,7 +7,7 @@ Flex uses a charcoal palette, rounded tiles, and optional mint or lavender accen
 
 Shorter page transitions and an independently layered full-screen player avoid animating layout height. A separate position stream updates only the seek/progress widgets; queue snapshots are rebuilt only on timeline/catalog changes. Track, album and playlist lookups use a prebuilt index. Search and sort work runs off the UI thread. Size-specific artwork decoding uses two workers and a bounded cache. The playback indicator uses a single draw-only animation and stops when covered. Palette changes are immediate to avoid invalidating the entire screen per frame.
 
-The changes target likely sources of UI lag; no physical-device frame timing has been measured.
+The changes target likely sources of UI lag; no physical-device frame timing has been measured. A dedicated non-debuggable, R8-optimized performance variant is built by CI and signed with a temporary debug key for testing. Build locally with `gradle :app:assemblePerformance`; output: `app/build/outputs/apk/performance/app-performance.apk`.
 
 ## Version 1.1 — Motion update
 
@@ -48,4 +48,4 @@ Choose **Import files** to select your audio files via Android's system file pic
 
 ## Verification status
 
-GitHub Actions compiles the app, runs its JVM unit tests, and uploads a debug APK. Playback and visual motion should also be verified on a physical Android device. Debug builds from fresh runners can use different signing keys; Android requires matching signing keys to install a new build over an existing app.
+GitHub Actions compiles the app, runs its JVM unit tests, and uploads an optimized, debug-signed performance APK. Playback and visual motion should also be verified on a physical Android device. Debug builds from fresh runners can use different signing keys; Android requires matching signing keys to install a new build over an existing app.
