@@ -832,6 +832,7 @@ private fun PlayerScreen(state: PlaybackState, likes: Set<String>, vm: FlexViewM
                     TextButton(onClick = { onLyrics(track) }) { Text("Lyrics") }
                 }
             }
+            item("playback-tools") { PlayerTools(track, state.duration) }
         }
     }
 }
@@ -875,10 +876,15 @@ private fun SettingsScreen(state: LibraryState, scan: () -> Unit, importFiles: (
                     LibraryRow("Import files", "Choose audio files", Icons.Rounded.NoteAdd, importFiles)
                 }
             }
+            item { SectionTitle("Audio effects") }
+            item {
+                Column(Modifier.padding(horizontal = 22.dp).fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp)).background(Surface)) { GraphicEqSettings() }
+            }
             item { SectionTitle("About") }
             item {
                 Column(Modifier.padding(horizontal = 22.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Surface).padding(18.dp)) {
-                    Text("Flex 2.0.0", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Flex 2.1.0", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
                     Text("A local-first music player. No account, streaming service, or network connection required.", color = Muted)
                 }
@@ -899,6 +905,84 @@ private fun SettingsScreen(state: LibraryState, scan: () -> Unit, importFiles: (
                         Icon(Icons.Rounded.OpenInNew, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("View project on GitHub")
+                    }
+                    HorizontalDivider(color = SurfaceHigh)
+                    Spacer(Modifier.height(12.dp))
+                    Text("SimpMusic", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Based on SimpMusic by maxrave-dev - https://github.com/maxrave-dev/SimpMusic", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(6.dp))
+                    Text("Levenshtein matching adapted for local typo-tolerant search · GPL-3.0 with additional terms", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = {
+                        runCatching { uriHandler.openUri("https://github.com/maxrave-dev/SimpMusic") }
+                            .onFailure { Toast.makeText(context, "No browser available", Toast.LENGTH_SHORT).show() }
+                    }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                        Icon(Icons.Rounded.OpenInNew, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp)); Text("View project")
+                    }
+                    HorizontalDivider(color = SurfaceHigh)
+                    Spacer(Modifier.height(12.dp))
+                    Text("InnerTune", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("z-huang and contributors", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(6.dp))
+                    Text("Sleep timer adapted for background playback · GPL-3.0", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = {
+                        runCatching { uriHandler.openUri("https://github.com/z-huang/InnerTune") }
+                            .onFailure { Toast.makeText(context, "No browser available", Toast.LENGTH_SHORT).show() }
+                    }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                        Icon(Icons.Rounded.OpenInNew, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp)); Text("View project")
+                    }
+                    HorizontalDivider(color = SurfaceHigh)
+                    Spacer(Modifier.height(12.dp))
+                    Text("AutoEq", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Jaakko Pasanen and contributors", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(6.dp))
+                    Text("GraphicEQ interpolation and gain normalization · MIT", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = {
+                        runCatching { uriHandler.openUri("https://github.com/jaakkopasanen/AutoEq") }
+                            .onFailure { Toast.makeText(context, "No browser available", Toast.LENGTH_SHORT).show() }
+                    }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                        Icon(Icons.Rounded.OpenInNew, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp)); Text("View project")
+                    }
+                    HorizontalDivider(color = SurfaceHigh)
+                    Spacer(Modifier.height(12.dp))
+                    Text("NewPipe Extractor", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("TeamNewPipe and contributors", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(6.dp))
+                    Text("UTF-8 BOM cleanup for local imports · GPL-3.0", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = {
+                        runCatching { uriHandler.openUri("https://github.com/TeamNewPipe/NewPipeExtractor") }
+                            .onFailure { Toast.makeText(context, "No browser available", Toast.LENGTH_SHORT).show() }
+                    }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                        Icon(Icons.Rounded.OpenInNew, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp)); Text("View project")
+                    }
+                    HorizontalDivider(color = SurfaceHigh)
+                    Spacer(Modifier.height(12.dp))
+                    Text("LRCLIB", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("tranxuanthang and contributors", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(6.dp))
+                    Text("Local metadata normalization adapted from LRCLIB · MIT", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = {
+                        runCatching { uriHandler.openUri("https://lrclib.net/") }
+                            .onFailure { Toast.makeText(context, "No browser available", Toast.LENGTH_SHORT).show() }
+                    }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                        Icon(Icons.Rounded.OpenInNew, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp)); Text("View project")
+                    }
+                    HorizontalDivider(color = SurfaceHigh)
+                    Spacer(Modifier.height(12.dp))
+                    Text("SponsorBlock", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("ajayyy and contributors", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(6.dp))
+                    Text("Overlapping skip-range merging for local tracks · GPL-3.0", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = {
+                        runCatching { uriHandler.openUri("https://sponsor.ajay.app/") }
+                            .onFailure { Toast.makeText(context, "No browser available", Toast.LENGTH_SHORT).show() }
+                    }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                        Icon(Icons.Rounded.OpenInNew, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp)); Text("View project")
                     }
                     HorizontalDivider(color = SurfaceHigh)
                     Spacer(Modifier.height(12.dp))

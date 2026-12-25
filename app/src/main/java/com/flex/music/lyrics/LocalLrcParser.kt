@@ -7,6 +7,8 @@
 // See THIRD_PARTY_NOTICES.md for the source revisions and modifications.
 package com.flex.music.lyrics
 
+import com.flex.music.upstream.LocalText
+
 private val lrcOffset =
     Regex("""^[ \t]*\[offset:[ \t]*([+-]?\d+)[ \t]*][ \t]*\r?$""", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
 
@@ -33,7 +35,7 @@ internal object LocalLrcParser {
 
     fun parse(text: String): List<LyricLine> {
         require(text.length <= MAX_FILE_BYTES) { "Lyrics file is too large" }
-        val cleaned = text.removePrefix("\uFEFF")
+        val cleaned = LocalText.removeUTF8BOM(text)
         val offset = lrcOffsetMs(cleaned)
         val result = mutableListOf<LyricLine>()
         cleaned.lineSequence().forEachIndexed { index, rawLine ->

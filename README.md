@@ -12,6 +12,25 @@ Flex is licensed under the GNU General Public License v3.0 ([LICENSE](LICENSE)).
 - [Metrolist](https://github.com/MetrolistGroup/Metrolist) — Metrolist Group and contributors (GPL-3.0). Actual upstream LRC timestamp parsing, offset handling, and line-selection behavior are reused/adapted in Flex 2.0. See the pinned commit and specific source functions in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - [Jetpack Compose](https://developer.android.com/jetpack/compose) and [AndroidX Media3](https://developer.android.com/media/media3) — actual UI and playback libraries used by Flex.
 
+- [SimpMusic](https://github.com/maxrave-dev/SimpMusic) — Based on SimpMusic by maxrave-dev; edit-distance code reused, GPL-3.0 with additional terms.
+- [InnerTune](https://github.com/z-huang/InnerTune) — z-huang and contributors; sleep timer source adapted.
+- [AutoEq](https://github.com/jaakkopasanen/AutoEq) — Jaakko Pasanen; log-frequency interpolation and gain normalization adapted, MIT.
+- [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) — TeamNewPipe; BOM-cleanup method reused.
+- [LRCLIB](https://lrclib.net/) — tranxuanthang and contributors; local metadata normalization port from [source](https://github.com/tranxuanthang/lrclib), MIT.
+- [SponsorBlock](https://sponsor.ajay.app/) — ajayyy and contributors; merged timestamp ranges adapted from the [source](https://github.com/ajayyy/SponsorBlock).
+
+Full source revisions, license terms and exact changes are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [licenses/](licenses/).
+
+## Version 2.1.0 — Local playback tools and search
+
+- Local search now tolerates common misspellings and ignores punctuation when a literal match cannot be found.
+- Now playing → **Sleep timer**: pause after 15, 30, 45, 60 minutes or at the end of the track. The playback service owns the timer.
+- Now playing → **Skip segments**: enter start/end times in seconds for locally stored tracks; overlapping ranges merge. The player skips those ranges during playback; no video service or API is queried.
+- Settings → **Audio effects → Import profile**: choose an AutoEq EqualizerAPO `GraphicEQ:` text file. Flex maps the curve to available Android fixed EQ bands, only uses non-positive gains, and reports whether the effect is available. This is an approximation, not bit-perfect or full parametric EQ.
+- Local LRC and EQ text imports handle leading/trailing UTF-8 BOM characters. New credits and license copies are included.
+
+No online song search, streaming extraction, lyrics database access, or video service access is added. Playback and effect support need physical-device verification.
+
 ## Version 2.0.0 — Local synchronized lyrics
 
 In Now playing, tap **Lyrics → Import LRC** and choose your own UTF-8 timestamped LRC file (up to 256 KB). The file is stored privately per track, supports repeated timestamps and file offsets, and is highlighted automatically during playback. Tap a line to seek; replace or remove lyrics from the same sheet. The line selection is updated only when the active index changes. Existing performance improvements remain. No online lyric downloads or streaming are added.

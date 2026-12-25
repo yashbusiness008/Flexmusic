@@ -1,5 +1,7 @@
 package com.flex.music
 
+import com.flex.music.upstream.fuzzySearchFields
+
 data class Track(
     val id: String,
     val uri: String,
@@ -34,8 +36,13 @@ fun catalogOf(tracks: List<Track>): MusicCatalog =
 fun searchTracks(tracks: List<Track>, query: String): List<Track> {
     val q = query.trim()
     if (q.isEmpty()) return tracks
-    return tracks.filter { it.title.contains(q, ignoreCase = true) ||
+    val exact = tracks.filter { it.title.contains(q, ignoreCase = true) ||
         it.artist.contains(q, ignoreCase = true) || it.album.contains(q, ignoreCase = true) }
+    if (exact.isNotEmpty()) return exact
+    // Existing callers perform this fallback on a background worker.
+    return tracks.mapNotNull { track ->
+        fuzzySearchFields(q, listOf(track.title, track.artist, track.album))?.let { it to track }
+    }.sortedBy { it.first }.map { it.second }
 }
 
 fun sortTracks(tracks: List<Track>, order: SortOrder): List<Track> = when (order) {
