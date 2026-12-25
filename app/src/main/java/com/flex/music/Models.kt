@@ -18,10 +18,24 @@ fun albumsOf(tracks: List<Track>): List<Album> =
         Album(key, group.first().album, group.first().artist, group)
     }.sortedBy { it.name.lowercase() }
 
+/** Immutable catalog: indexes are built on the background library worker, not on UI frames. */
+data class MusicCatalog(
+    val tracks: List<Track>,
+    val byId: Map<String, Track>,
+    val albums: List<Album>
+) {
+    companion object {
+        val EMPTY = MusicCatalog(emptyList(), emptyMap(), emptyList())
+    }
+}
+fun catalogOf(tracks: List<Track>): MusicCatalog =
+    MusicCatalog(tracks, tracks.associateBy { it.id }, albumsOf(tracks))
+
 fun searchTracks(tracks: List<Track>, query: String): List<Track> {
     val q = query.trim()
     if (q.isEmpty()) return tracks
-    return tracks.filter { listOf(it.title, it.artist, it.album).any { value -> value.contains(q, ignoreCase = true) } }
+    return tracks.filter { it.title.contains(q, ignoreCase = true) ||
+        it.artist.contains(q, ignoreCase = true) || it.album.contains(q, ignoreCase = true) }
 }
 
 fun sortTracks(tracks: List<Track>, order: SortOrder): List<Track> = when (order) {

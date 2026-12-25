@@ -21,6 +21,23 @@ class ModelsTest {
         assertEquals(2, albumsOf(songs).size)
         assertEquals(listOf("1", "2"), albumsOf(songs).first().tracks.map { it.id })
     }
+    @Test fun catalogIndexMatchesSongOrderAndAlbums() {
+        val catalog = catalogOf(songs)
+        assertEquals(songs, catalog.tracks)
+        assertEquals(songs[1], catalog.byId["2"])
+        assertEquals(null, catalog.byId["missing"])
+        assertEquals(albumsOf(songs), catalog.albums)
+        assertEquals(emptyList<Track>(), MusicCatalog.EMPTY.tracks)
+    }
+    @Test fun searchLargeCatalogMatchesExpectedSubset() {
+        val tracks = (0 until 2000).map { i ->
+            Track(i.toString(), "content://$i", "Song $i", if (i % 2 == 0) "Atlas" else "Nova", "Horizon")
+        }
+        val catalog = catalogOf(tracks)
+        assertEquals(2000, catalog.byId.size)
+        assertEquals(1000, searchTracks(catalog.tracks, "atlas").size)
+        assertEquals(tracks[1500], catalog.byId["1500"])
+    }
     @Test fun formatsDuration() {
         assertEquals("1:02", formatTime(62000L))
         assertEquals("1:01:01", formatTime(3661000L))

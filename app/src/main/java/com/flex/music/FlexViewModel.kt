@@ -18,6 +18,10 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,16 +33,20 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 data class LibraryState(
-    val tracks: List<Track> = emptyList(),
+    val catalog: MusicCatalog = MusicCatalog.EMPTY,
     val likes: Set<String> = emptySet(),
     val recents: List<String> = emptyList(),
     val playlists: List<FlexPlaylist> = emptyList(),
     val accent: Accent = Accent.MINT,
     val loading: Boolean = false
-)
+) {
+    val tracks: List<Track> get() = catalog.tracks
+    val byId: Map<String, Track> get() = catalog.byId
+    val albums: List<Album> get() = catalog.albums
+}
 data class PlaybackState(
     val ready: Boolean = false, val track: Track? = null, val playing: Boolean = false,
-    val position: Long = 0, val duration: Long = 0, val shuffle: Boolean = false,
+    val duration: Long = 0, val shuffle: Boolean = false,
     val repeat: Int = Player.REPEAT_MODE_OFF, val queue: List<Track> = emptyList(), val index: Int = -1
 )
 
@@ -54,6 +62,10 @@ class FlexViewModel(application: Application) : AndroidViewModel(application) {
     val library = _library.asStateFlow()
     private val _playback = MutableStateFlow(PlaybackState())
     val playback = _playback.asStateFlow()
+    // High-frequency seek ticks are separate so only the progress widgets recompose.
+    private val _position = MutableStateFlow(0L)
+    val position = _position.asStateFlow()
+    private var playJob: Job? = null
     private val _message = MutableStateFlow<String?>(null)
     val message = _message.asStateFlow()
 
@@ -62,7 +74,9 @@ class FlexViewModel(application: Application) : AndroidViewModel(application) {
         SessionToken(application, ComponentName(application, PlaybackService::class.java))).buildAsync()
 
     private val listener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) { syncPlayback() }
+        override fun onEvents(player: Player, events: Player.Events) {
+            syncPlayback(rebuildQueue = events.contains(Player.EVENT_TIMELINE_CHANGED))
+        }
         override fun onPlayerError(error: PlaybackException) {
             _message.value = "Can't play this audio file. Check that it is available and supported."
         }
@@ -73,14 +87,20 @@ class FlexViewModel(application: Application) : AndroidViewModel(application) {
             runCatching { future.get() }.onSuccess {
                 controller = it
                 it.addListener(listener)
-                syncPlayback()
+                syncPlayback(rebuildQueue = true)
             }.onFailure { _message.value = "Audio service unavailable. Restart Flex to reconnect." }
         }, ContextCompat.getMainExecutor(application))
         refresh()
         viewModelScope.launch {
-            while (true) {
-                syncPlayback()
-                delay(400)
+            // No position polling when the Activity has no visible progress collectors.
+            _position.subscriptionCount.map { it > 0 }.distinctUntilChanged().collectLatest { observed ->
+                if (observed) {
+                    while (true) {
+                        val p = controller
+                        if (p?.isPlaying == true) updatePosition(p)
+                        delay(if (p?.isPlaying == true) 250L else 750L)
+                    }
+                }
             }
         }
     }
@@ -93,9 +113,10 @@ class FlexViewModel(application: Application) : AndroidViewModel(application) {
             val result = withContext(Dispatchers.IO) {
                 val imports = repo.imported()
                 val device = if (hasPermission()) runCatching { repo.scanDevice() } else Result.success(emptyList())
-                Pair((imports + device.getOrDefault(emptyList())).distinctBy { it.id }, device.isFailure)
+                Pair(catalogOf((imports + device.getOrDefault(emptyList())).distinctBy { it.id }), device.isFailure)
             }
-            _library.update { it.copy(tracks = result.first, loading = false) }
+            _library.update { it.copy(catalog = result.first, loading = false) }
+            syncPlayback(rebuildQueue = true)
             if (result.second) _message.value = "Couldn't scan device music. You can still import files."
         }
     }
@@ -107,8 +128,10 @@ class FlexViewModel(application: Application) : AndroidViewModel(application) {
             val result = withContext(Dispatchers.IO) {
                 val resolver = getApplication<Application>().contentResolver
                 val existing = repo.imported()
-                val added = uris.mapNotNull { uri ->
-                    if (existing.any { it.uri == uri.toString() }) return@mapNotNull existing.first { it.uri == uri.toString() }
+                val existingByUri = existing.associateBy { it.uri }
+                val existingIds = existing.mapTo(HashSet()) { it.id }
+                val added = uris.distinct().mapNotNull { uri ->
+                    existingByUri[uri.toString()]?.let { return@mapNotNull it }
                     runCatching {
                         resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         repo.readDocument(uri)
@@ -117,9 +140,10 @@ class FlexViewModel(application: Application) : AndroidViewModel(application) {
                 val imports = (added + existing).distinctBy { it.id }
                 repo.saveImports(imports)
                 val device = if (hasPermission()) runCatching { repo.scanDevice() }.getOrDefault(emptyList()) else emptyList()
-                Triple((imports + device).distinctBy { it.id }, added.count { t -> existing.none { it.id == t.id } }, uris.size - added.size)
+                Triple(catalogOf((imports + device).distinctBy { it.id }), added.count { it.id !in existingIds }, uris.distinct().size - added.size)
             }
-            _library.update { it.copy(tracks = result.first, loading = false) }
+            _library.update { it.copy(catalog = result.first, loading = false) }
+            syncPlayback(rebuildQueue = true)
             _message.value = when {
                 result.third > 0 -> "${result.second} imported; ${result.third} could not be opened."
                 result.second == 0 -> "These files are already in your library."
@@ -133,7 +157,7 @@ class FlexViewModel(application: Application) : AndroidViewModel(application) {
             .setTitle(track.title).setArtist(track.artist).setAlbumTitle(track.album).build()).build()
 
     private fun fromMediaItem(item: MediaItem): Track {
-        return _library.value.tracks.firstOrNull { it.id == item.mediaId } ?: Track(
+        return _library.value.byId[item.mediaId] ?: Track(
             item.mediaId, item.localConfiguration?.uri?.toString() ?: item.mediaId,
             item.mediaMetadata.title?.toString() ?: "Untitled",
             item.mediaMetadata.artist?.toString() ?: "Unknown artist",
@@ -141,13 +165,22 @@ class FlexViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    private fun syncPlayback() {
+    private fun updatePosition(p: Player) {
+        _position.value = p.currentPosition.coerceAtLeast(0L)
+    }
+
+    private fun syncPlayback(rebuildQueue: Boolean = false) {
         val p = controller ?: return
+        val previous = _playback.value
         val track = p.currentMediaItem?.let(::fromMediaItem)
         val duration = p.duration.takeUnless { it == C.TIME_UNSET || it <= 0 } ?: track?.durationMs ?: 0L
-        val queue = (0 until p.mediaItemCount).map { fromMediaItem(p.getMediaItemAt(it)) }
-        _playback.value = PlaybackState(true, track, p.isPlaying, p.currentPosition.coerceAtLeast(0L),
+        // Re-read the playlist only on timeline or catalog changes, using O(1) ID lookups.
+        val queue = if (rebuildQueue || previous.queue.size != p.mediaItemCount)
+            (0 until p.mediaItemCount).map { fromMediaItem(p.getMediaItemAt(it)) }
+        else previous.queue
+        _playback.value = PlaybackState(true, track, p.isPlaying,
             duration, p.shuffleModeEnabled, p.repeatMode, queue, if (track == null) -1 else p.currentMediaItemIndex)
+        updatePosition(p)
         if (p.isPlaying && track != null && _library.value.recents.firstOrNull() != track.id) {
             val list = (listOf(track.id) + _library.value.recents.filterNot { it == track.id }).take(100)
             repo.saveRecents(list)
@@ -158,12 +191,18 @@ class FlexViewModel(application: Application) : AndroidViewModel(application) {
     fun play(tracks: List<Track>, index: Int = 0, shuffle: Boolean = false) {
         if (tracks.isEmpty()) return
         val p = controller ?: run { _message.value = "Audio service is connecting. Try again shortly."; return }
-        val ordered = if (shuffle) tracks.shuffled() else tracks
-        p.shuffleModeEnabled = shuffle
-        p.setMediaItems(ordered.map(::toMediaItem), if (shuffle) 0 else index.coerceIn(ordered.indices), 0L)
-        p.prepare()
-        p.play()
-        syncPlayback()
+        playJob?.cancel()
+        playJob = viewModelScope.launch {
+            // Building large MediaItem queues is CPU work; keep it off the UI thread.
+            val items = withContext(Dispatchers.Default) {
+                (if (shuffle) tracks.shuffled() else tracks).map(::toMediaItem)
+            }
+            p.shuffleModeEnabled = shuffle
+            p.setMediaItems(items, if (shuffle) 0 else index.coerceIn(items.indices), 0L)
+            p.prepare()
+            p.play()
+            syncPlayback(rebuildQueue = true)
+        }
     }
     fun togglePlay() {
         controller?.let {
@@ -176,7 +215,13 @@ class FlexViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun next() { controller?.seekToNextMediaItem() }
     fun previous() { controller?.seekToPrevious() }
-    fun seek(position: Long) { controller?.seekTo(position.coerceIn(0L, playback.value.duration)) }
+    fun seek(position: Long) {
+        controller?.let {
+            val target = position.coerceIn(0L, playback.value.duration)
+            it.seekTo(target)
+            _position.value = target
+        }
+    }
     fun toggleShuffle() { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
     fun cycleRepeat() { controller?.let { it.repeatMode = (it.repeatMode + 1) % 3 } }
     fun playQueueIndex(index: Int) {

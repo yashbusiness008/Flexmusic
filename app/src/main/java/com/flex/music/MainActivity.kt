@@ -16,6 +16,20 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.invisibleToUser
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.sin
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -64,28 +78,21 @@ private val Muted = Color(0xFFB2C3BA)
 
 @Composable
 private fun FlexTheme(accent: Accent, content: @Composable () -> Unit) {
-    val primary by animateColorAsState(
-        if (accent == Accent.MINT) Color(0xFFB7F3CF) else Color(0xFFD7C8FF),
-        tween(320), label = "Accent color"
-    )
-    val onPrimary by animateColorAsState(
-        if (accent == Accent.MINT) Color(0xFF103C2B) else Color(0xFF362557),
-        tween(320), label = "On accent"
-    )
-    val primaryContainer by animateColorAsState(
-        if (accent == Accent.MINT) Color(0xFF28493C) else Color(0xFF45375E),
-        tween(320), label = "Accent surface"
-    )
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = primary, onPrimary = onPrimary,
-            primaryContainer = primaryContainer,
+    // Updating three theme colors per frame invalidated the whole app.
+    // A single palette change preserves fast, localized motion elsewhere.
+    val scheme = remember(accent) {
+        val primary = if (accent == Accent.MINT) Color(0xFFB7F3CF) else Color(0xFFD7C8FF)
+        darkColorScheme(
+            primary = primary,
+            onPrimary = if (accent == Accent.MINT) Color(0xFF103C2B) else Color(0xFF362557),
+            primaryContainer = if (accent == Accent.MINT) Color(0xFF28493C) else Color(0xFF45375E),
             onPrimaryContainer = primary, background = Background, onBackground = Ink,
             surface = Surface, onSurface = Ink, surfaceVariant = SurfaceHigh, onSurfaceVariant = Muted,
             outline = Color(0xFF61766B), secondary = Muted
-        ),
-        typography = Typography(), content = content
-    )
+        )
+    }
+    val typography = remember { Typography() }
+    MaterialTheme(colorScheme = scheme, typography = typography, content = content)
 }
 
 private enum class Tab(val label: String, val icon: ImageVector) {
@@ -99,13 +106,11 @@ private data class Collection(val kind: String, val id: String = "")
 private sealed interface FlexDestination {
     data class Browse(val tab: Tab) : FlexDestination
     data class Detail(val collection: Collection) : FlexDestination
-    data object NowPlaying : FlexDestination
 }
 
 private fun FlexDestination.stateKey(): String = when (this) {
     is FlexDestination.Browse -> "tab:${tab.name}"
     is FlexDestination.Detail -> "collection:${collection.kind}:${collection.id}"
-    FlexDestination.NowPlaying -> "player"
 }
 
 @Composable
@@ -113,8 +118,8 @@ private fun Modifier.pressFeedback(onClick: () -> Unit): Modifier {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.975f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+        targetValue = if (pressed) 0.985f else 1f,
+        animationSpec = tween(110, easing = FastOutSlowInEasing),
         label = "Press feedback"
     )
     return graphicsLayer { scaleX = scale; scaleY = scale }
@@ -134,8 +139,8 @@ private fun PlayPauseGlyph(playing: Boolean, size: androidx.compose.ui.unit.Dp) 
 
 @Composable
 private fun NavGlyph(tab: Tab, selected: Boolean) {
-    val scale by animateFloatAsState(if (selected) 1.12f else 1f,
-        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+    val scale by animateFloatAsState(if (selected) 1.06f else 1f,
+        tween(150, easing = FastOutSlowInEasing),
         label = "Navigation icon")
     Icon(tab.icon, contentDescription = tab.label, modifier = Modifier.graphicsLayer {
         scaleX = scale; scaleY = scale
@@ -143,23 +148,25 @@ private fun NavGlyph(tab: Tab, selected: Boolean) {
 }
 
 @Composable
-private fun PlayingIndicator(playing: Boolean) {
+private fun PlayingIndicator(playing: Boolean, visible: Boolean) {
     val tint = MaterialTheme.colorScheme.primary
-    if (playing) {
+    if (playing && visible) {
+        // One animated value is read in Canvas drawing only: no list allocation,
+        // recomposition or layout on each animation frame.
         val transition = rememberInfiniteTransition(label = "Playback indicator")
-        val a by transition.animateFloat(initialValue = .28f, targetValue = .94f,
-            animationSpec = infiniteRepeatable(tween(390, easing = LinearEasing), RepeatMode.Reverse), label = "Bar 1")
-        val b by transition.animateFloat(initialValue = .88f, targetValue = .34f,
-            animationSpec = infiniteRepeatable(tween(515, easing = LinearEasing), RepeatMode.Reverse), label = "Bar 2")
-        val c by transition.animateFloat(initialValue = .42f, targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(460, easing = LinearEasing), RepeatMode.Reverse), label = "Bar 3")
-        // A visual playback indicator, not real audio or waveform analysis.
-        Row(Modifier.size(19.dp, 18.dp), horizontalArrangement = Arrangement.spacedBy(3.dp),
-            verticalAlignment = Alignment.Bottom) {
-            listOf(a, b, c).forEach { fraction ->
-                Box(Modifier.width(3.dp).height(16.dp * fraction).clip(CircleShape).background(tint))
+        val phase = transition.animateFloat(0f, 6.283185f,
+            animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "Bar phase")
+        Canvas(Modifier.size(19.dp, 18.dp)) {
+            repeat(3) { index ->
+                val fraction = .55f + .36f * sin(phase.value + index * 2.09f)
+                val height = size.height * fraction
+                val width = size.width / 6f
+                drawRoundRect(tint, Offset(index * (size.width - width) / 2f, size.height - height),
+                    Size(width, height), CornerRadius(width / 2f))
             }
         }
+    } else if (playing) {
+        Icon(Icons.Rounded.Equalizer, null, Modifier.size(18.dp), tint = tint)
     } else {
         Icon(Icons.Rounded.Pause, "Paused", Modifier.size(18.dp), tint = tint)
     }
@@ -183,7 +190,6 @@ private fun FlexApp(vm: FlexViewModel = viewModel()) {
     val snackbar = remember { SnackbarHostState() }
     val screenState = rememberSaveableStateHolder()
     val destination: FlexDestination = when {
-        showPlayer -> FlexDestination.NowPlaying
         collectionKind != null -> FlexDestination.Detail(Collection(collectionKind.orEmpty(), collectionId))
         else -> FlexDestination.Browse(Tab.valueOf(tab))
     }
@@ -208,22 +214,18 @@ private fun FlexApp(vm: FlexViewModel = viewModel()) {
     }
 
     FlexTheme(library.accent) {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            snackbarHost = { SnackbarHost(snackbar) },
-            bottomBar = {
-                AnimatedVisibility(
-                    visible = !showPlayer,
-                    enter = slideInVertically(tween(260)) { it } + fadeIn(tween(200)),
-                    exit = slideOutVertically(tween(220)) { it } + fadeOut(tween(150))
-                ) {
+        Box(Modifier.fillMaxSize()) {
+            // The browse surface retains its size and scroll position while the
+            // player slides over it; the nav bar no longer changes its measured
+            // height on every frame of the player expansion.
+            Scaffold(
+                modifier = if (showPlayer) Modifier.clearAndSetSemantics { invisibleToUser() } else Modifier,
+                containerColor = MaterialTheme.colorScheme.background,
+                snackbarHost = { SnackbarHost(snackbar) },
+                bottomBar = {
                     Column {
-                        AnimatedVisibility(
-                            visible = playback.track != null,
-                            enter = slideInVertically(tween(240)) { it / 2 } + expandVertically() + fadeIn(),
-                            exit = shrinkVertically() + fadeOut()
-                        ) {
-                            MiniPlayer(playback, vm::togglePlay, vm::next) { showPlayer = true }
+                        if (playback.track != null) {
+                            MiniPlayer(playback, vm.position, showPlayer, vm::togglePlay, vm::next) { showPlayer = true }
                         }
                         NavigationBar(containerColor = Background, tonalElevation = 0.dp) {
                             Tab.entries.forEach { item ->
@@ -241,57 +243,67 @@ private fun FlexApp(vm: FlexViewModel = viewModel()) {
                         }
                     }
                 }
+            ) { padding ->
+                AnimatedContent(
+                    targetState = destination,
+                    modifier = Modifier.padding(padding).fillMaxSize(),
+                    transitionSpec = {
+                        val direction = when {
+                            targetState is FlexDestination.Detail -> 1
+                            initialState is FlexDestination.Detail -> -1
+                            else -> {
+                                val from = (initialState as FlexDestination.Browse).tab.ordinal
+                                val to = (targetState as FlexDestination.Browse).tab.ordinal
+                                if (to >= from) 1 else -1
+                            }
+                        }
+                        // Short, subtle translation; the outgoing list stops
+                        // drawing quickly and the incoming screen eases to rest.
+                        ((slideInHorizontally(tween(190, easing = FastOutSlowInEasing)) { direction * it / 20 }
+                            + fadeIn(tween(160))) togetherWith fadeOut(tween(90))).using(null)
+                    },
+                    label = "Lightweight screen navigation"
+                ) { screen ->
+                    screenState.SaveableStateProvider(screen.stateKey()) {
+                        Box(Modifier.fillMaxSize().background(Background)) {
+                            when (screen) {
+                                is FlexDestination.Detail -> {
+                                    val collection = screen.collection
+                                    val kind = collection.kind
+                                    val resolved = remember(collection, library.catalog, library.likes, library.recents, library.playlists) {
+                                        resolveCollection(collection, library)
+                                    }
+                                    CollectionScreen(resolved.first, resolved.second, playback.track?.id,
+                                        onBack = backCollection, onPlay = { tracks, shuffle -> vm.play(tracks, shuffle = shuffle) },
+                                        onTrack = playTrack, onMenu = { selectedTrack = it },
+                                        onDelete = if (kind == "playlist") ({ library.playlists.find { it.id == collection.id }?.let { deletePlaylist = it } }) else null,
+                                        onRemove = if (kind == "playlist") ({ vm.removeFromPlaylist(collection.id, it) }) else null)
+                                }
+                                is FlexDestination.Browse -> when (screen.tab) {
+                                    Tab.HOME -> HomeScreen(library, playback.track?.id, importAudio, scan, openCollection, playTrack) { selectedTrack = it }
+                                    Tab.SEARCH -> SearchScreen(library, playback.track?.id, openCollection, playTrack) { selectedTrack = it }
+                                    Tab.LIBRARY -> LibraryScreen(library, importAudio, { playlistDialog = true }, openCollection)
+                                    Tab.SETTINGS -> SettingsScreen(library, scan, importAudio, vm::setAccent)
+                                }
+                            }
+                        }
+                    }
+                }
             }
-        ) { padding ->
-            AnimatedContent(
-                targetState = destination,
-                modifier = Modifier.padding(padding).fillMaxSize(),
-                transitionSpec = {
-                    when {
-                        targetState == FlexDestination.NowPlaying ->
-                            (slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(220))) togetherWith fadeOut(tween(150))
-                        initialState == FlexDestination.NowPlaying ->
-                            fadeIn(tween(240)) togetherWith (slideOutVertically(tween(300)) { it / 2 } + fadeOut(tween(180)))
-                        targetState is FlexDestination.Detail ->
-                            (slideInHorizontally(tween(270)) { it / 5 } + fadeIn(tween(210))) togetherWith
-                                (slideOutHorizontally(tween(230)) { -it / 12 } + fadeOut(tween(150)))
-                        initialState is FlexDestination.Detail ->
-                            (slideInHorizontally(tween(270)) { -it / 5 } + fadeIn(tween(210))) togetherWith
-                                (slideOutHorizontally(tween(230)) { it / 12 } + fadeOut(tween(150)))
-                        else -> {
-                            val from = (initialState as FlexDestination.Browse).tab.ordinal
-                            val to = (targetState as FlexDestination.Browse).tab.ordinal
-                            val direction = if (to >= from) 1 else -1
-                            (slideInHorizontally(tween(250)) { direction * it / 12 } + fadeIn(tween(200))) togetherWith
-                                (slideOutHorizontally(tween(210)) { -direction * it / 12 } + fadeOut(tween(150)))
-                        }
-                    }
-                },
-                label = "Screen navigation"
-            ) { screen ->
-                screenState.SaveableStateProvider(screen.stateKey()) {
-                    Box(Modifier.fillMaxSize()) {
-                        when (screen) {
-                            FlexDestination.NowPlaying -> PlayerScreen(playback, library.likes, vm,
-                                onBack = { showPlayer = false }, onQueue = { showQueue = true }, onAdd = { addTrack = it })
-                            is FlexDestination.Detail -> {
-                                val collection = screen.collection
-                                val kind = collection.kind
-                                val resolved = resolveCollection(collection, library)
-                                CollectionScreen(resolved.first, resolved.second, playback.track?.id,
-                                    onBack = backCollection, onPlay = { tracks, shuffle -> vm.play(tracks, shuffle = shuffle) },
-                                    onTrack = playTrack, onMenu = { selectedTrack = it },
-                                    onDelete = if (kind == "playlist") ({ library.playlists.find { it.id == collection.id }?.let { deletePlaylist = it } }) else null,
-                                    onRemove = if (kind == "playlist") ({ vm.removeFromPlaylist(collection.id, it) }) else null)
-                            }
-                            is FlexDestination.Browse -> when (screen.tab) {
-                                Tab.HOME -> HomeScreen(library, playback.track?.id, importAudio, scan, openCollection, playTrack) { selectedTrack = it }
-                                Tab.SEARCH -> SearchScreen(library, playback.track?.id, openCollection, playTrack) { selectedTrack = it }
-                                Tab.LIBRARY -> LibraryScreen(library, importAudio, { playlistDialog = true }, openCollection)
-                                Tab.SETTINGS -> SettingsScreen(library, scan, importAudio, vm::setAccent)
-                            }
-                        }
-                    }
+            AnimatedVisibility(
+                visible = showPlayer,
+                modifier = Modifier.fillMaxSize(),
+                enter = slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it },
+                exit = slideOutVertically(tween(220, easing = FastOutSlowInEasing)) { it },
+                label = "Full screen player"
+            ) {
+                // The opaque player has fixed bounds; pointer input stops taps
+                // in blank areas from falling through to the library.
+                Box(Modifier.fillMaxSize().background(Background)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) {
+                    PlayerScreen(playback, library.likes, vm,
+                        onBack = { showPlayer = false }, onQueue = { showQueue = true }, onAdd = { addTrack = it })
                 }
             }
         }
@@ -359,11 +371,11 @@ private fun FlexApp(vm: FlexViewModel = viewModel()) {
 }
 
 private fun resolveCollection(collection: Collection, state: LibraryState): Pair<String, List<Track>> {
-    val byId = state.tracks.associateBy { it.id }
+    val byId = state.byId
     return when (collection.kind) {
         "likes" -> "Liked songs" to state.tracks.filter { it.id in state.likes }
         "recent" -> "Recently played" to state.recents.mapNotNull(byId::get)
-        "album" -> albumsOf(state.tracks).find { it.key == collection.id }?.let { it.name to it.tracks } ?: ("Album" to emptyList())
+        "album" -> state.albums.find { it.key == collection.id }?.let { it.name to it.tracks } ?: ("Album" to emptyList())
         "playlist" -> state.playlists.find { it.id == collection.id }?.let { it.name to it.trackIds.mapNotNull(byId::get) } ?: ("Playlist" to emptyList())
         else -> "All songs" to state.tracks
     }
@@ -391,8 +403,8 @@ private fun SectionTitle(title: String, action: String? = null, onClick: (() -> 
 @Composable
 private fun HomeScreen(state: LibraryState, current: String?, onImport: () -> Unit, onScan: () -> Unit,
     openCollection: (Collection) -> Unit, onTrack: (List<Track>, Int) -> Unit, onMenu: (Track) -> Unit) {
-    val albums = remember(state.tracks) { albumsOf(state.tracks) }
-    val byId = remember(state.tracks) { state.tracks.associateBy { it.id } }
+    val albums = state.albums
+    val byId = state.byId
     val recent = state.recents.mapNotNull(byId::get)
     Column {
         TopTitle("flex.") {
@@ -451,7 +463,7 @@ private fun HomeScreen(state: LibraryState, current: String?, onImport: () -> Un
 @Composable
 private fun AlbumCard(album: Album, onClick: () -> Unit) {
     Column(Modifier.width(148.dp).clip(RoundedCornerShape(18.dp)).pressFeedback(onClick)) {
-        Artwork(album.tracks.firstOrNull(), Modifier.fillMaxWidth().aspectRatio(1f), corner = 18)
+        Artwork(album.tracks.firstOrNull(), Modifier.fillMaxWidth().aspectRatio(1f), corner = 18, sizeHint = 480)
         Spacer(Modifier.height(9.dp))
         Text(album.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
         Text(album.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Muted, style = MaterialTheme.typography.bodySmall)
@@ -462,8 +474,20 @@ private fun AlbumCard(album: Album, onClick: () -> Unit) {
 private fun SearchScreen(state: LibraryState, current: String?, onCollection: (Collection) -> Unit,
     onTrack: (List<Track>, Int) -> Unit, onMenu: (Track) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    val results = remember(state.tracks, query) { searchTracks(state.tracks, query) }
-    val albums = remember(results) { albumsOf(results) }
+    // Filter and group large libraries off the main thread, cancelling old
+    // searches when the user types another character.
+    val found by produceState(
+        initialValue = if (query.isBlank()) state.catalog else MusicCatalog.EMPTY,
+        key1 = state.catalog, key2 = query
+    ) {
+        if (query.isBlank()) value = state.catalog
+        else {
+            delay(80)
+            value = withContext(Dispatchers.Default) { catalogOf(searchTracks(state.tracks, query)) }
+        }
+    }
+    val results = found.tracks
+    val albums = found.albums
     Column {
         TopTitle("Search")
         SearchBox(query, { query = it }, "Songs, artists, albums")
@@ -503,7 +527,7 @@ private fun LibraryScreen(state: LibraryState, onImport: () -> Unit, create: () 
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Column(Modifier.padding(horizontal = 22.dp).clip(RoundedCornerShape(24.dp)).background(Surface)) {
-                    LibraryRow("Liked songs", "${state.likes.count { id -> state.tracks.any { it.id == id } }} songs", Icons.Rounded.Favorite) { open(Collection("likes")) }
+                    LibraryRow("Liked songs", "${state.likes.count { id -> state.byId.containsKey(id) }} songs", Icons.Rounded.Favorite) { open(Collection("likes")) }
                     LibraryRow("Recently played", "Listening history", Icons.Rounded.History) { open(Collection("recent")) }
                     LibraryRow("All songs", "${state.tracks.size} local tracks", Icons.Rounded.Folder) { open(Collection("all")) }
                 }
@@ -514,7 +538,7 @@ private fun LibraryScreen(state: LibraryState, onImport: () -> Unit, create: () 
             }
             items(state.playlists, key = { it.id }) { playlist ->
                 Box(Modifier.padding(horizontal = 22.dp, vertical = 4.dp).clip(RoundedCornerShape(20.dp)).background(Surface)) {
-                    LibraryRow(playlist.name, "${playlist.trackIds.count { id -> state.tracks.any { it.id == id } }} songs", Icons.Rounded.PlaylistPlay) {
+                    LibraryRow(playlist.name, "${playlist.trackIds.count { id -> state.byId.containsKey(id) }} songs", Icons.Rounded.PlaylistPlay) {
                         open(Collection("playlist", playlist.id))
                     }
                 }
@@ -548,7 +572,10 @@ private fun CollectionScreen(title: String, tracks: List<Track>, current: String
     onDelete: (() -> Unit)?, onRemove: ((Track) -> Unit)?) {
     var query by rememberSaveable(title) { mutableStateOf("") }
     var order by rememberSaveable(title) { mutableStateOf(SortOrder.DEFAULT.name) }
-    val shown = remember(tracks, query, order) { sortTracks(searchTracks(tracks, query), SortOrder.valueOf(order)) }
+    val shown by produceState(initialValue = tracks, key1 = tracks, key2 = query, key3 = order) {
+        if (query.isNotBlank()) delay(80)
+        value = withContext(Dispatchers.Default) { sortTracks(searchTracks(tracks, query), SortOrder.valueOf(order)) }
+    }
     Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, "Back") }
@@ -558,7 +585,7 @@ private fun CollectionScreen(title: String, tracks: List<Track>, current: String
         LazyColumn(contentPadding = PaddingValues(bottom = 18.dp)) {
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Artwork(tracks.firstOrNull(), Modifier.size(116.dp), 28)
+                    Artwork(tracks.firstOrNull(), Modifier.size(116.dp), 28, sizeHint = 384)
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -596,10 +623,8 @@ private fun CollectionScreen(title: String, tracks: List<Track>, current: String
 
 @Composable
 private fun TrackRow(track: Track, isCurrent: Boolean, onClick: () -> Unit, onMenu: (() -> Unit)?) {
-    val rowColor by animateColorAsState(if (isCurrent) MaterialTheme.colorScheme.primaryContainer else Surface,
-        tween(250), label = "Current track background")
-    val titleColor by animateColorAsState(if (isCurrent) MaterialTheme.colorScheme.primary else Ink,
-        tween(250), label = "Current track title")
+    val rowColor = if (isCurrent) MaterialTheme.colorScheme.primaryContainer else Surface
+    val titleColor = if (isCurrent) MaterialTheme.colorScheme.primary else Ink
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp)
         .clip(RoundedCornerShape(17.dp)).background(rowColor)
         .pressFeedback(onClick).padding(start = 9.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
@@ -631,33 +656,74 @@ private fun EmptyPanel(title: String, detail: String, image: ImageVector) {
 }
 
 @Composable
-private fun MiniPlayer(state: PlaybackState, toggle: () -> Unit, next: () -> Unit, open: () -> Unit) {
+private fun MiniPlayer(state: PlaybackState, positions: StateFlow<Long>, hidden: Boolean, toggle: () -> Unit, next: () -> Unit, open: () -> Unit) {
     val track = state.track ?: return
-    val progress by animateFloatAsState(
-        if (state.duration > 0) (state.position.toFloat() / state.duration).coerceIn(0f, 1f) else 0f,
-        tween(if (state.playing) 380 else 130), label = "Mini-player progress"
-    )
     Column(Modifier.padding(horizontal = 12.dp, vertical = 5.dp).clip(RoundedCornerShape(19.dp)).background(SurfaceHigh)) {
         Row(Modifier.fillMaxWidth().clickable(onClick = open).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Crossfade(targetState = track, modifier = Modifier.size(48.dp), animationSpec = tween(230), label = "Mini-player artwork") {
-                Artwork(it, Modifier.fillMaxSize(), 12)
-            }
+            Artwork(track, Modifier.size(48.dp), 12)
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
                 Text(track.title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(track.artist, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            PlayingIndicator(state.playing)
+            PlayingIndicator(state.playing, visible = !hidden)
             IconButton(onClick = toggle, colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary)) {
                 PlayPauseGlyph(state.playing, 24.dp)
             }
             IconButton(onClick = next) { Icon(Icons.Rounded.SkipNext, "Next") }
         }
-        if (state.duration > 0) LinearProgressIndicator(
-            progress = { progress },
-            modifier = Modifier.fillMaxWidth().height(2.dp), color = MaterialTheme.colorScheme.primary,
-            trackColor = SurfaceHigh
-        )
+        if (state.duration > 0) {
+            if (!hidden) MiniProgress(track.id, positions, state.duration, state.playing)
+            else Spacer(Modifier.height(2.dp))
+        }
+    }
+}
+
+@Composable
+private fun MiniProgress(trackId: String, positions: StateFlow<Long>, duration: Long, playing: Boolean) {
+    val position by positions.collectAsStateWithLifecycle()
+    val target = position.toFloat().coerceIn(0f, duration.toFloat())
+    val smooth = remember(trackId) { Animatable(target) }
+    LaunchedEffect(target, playing) {
+        if (!playing || abs(target - smooth.value) > 1500f) smooth.snapTo(target)
+        else smooth.animateTo(target, tween(230, easing = LinearEasing))
+    }
+    LinearProgressIndicator(progress = { (smooth.value / duration.toFloat()).coerceIn(0f, 1f) },
+        modifier = Modifier.fillMaxWidth().height(2.dp), color = MaterialTheme.colorScheme.primary, trackColor = SurfaceHigh)
+}
+
+@Composable
+private fun PlayerSeekBar(trackId: String, duration: Long, playing: Boolean, positions: StateFlow<Long>, seek: (Long) -> Unit) {
+    // Only this small subtree observes the playback clock, not the album art,
+    // playlist, screen transition or navigation bar.
+    val position by positions.collectAsStateWithLifecycle()
+    val max = duration.coerceAtLeast(1L).toFloat()
+    val target = position.toFloat().coerceIn(0f, max)
+    val smooth = remember(trackId) { Animatable(target) }
+    var scrub by remember(trackId) { mutableStateOf<Float?>(null) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(target, playing) {
+        if (!playing || abs(target - smooth.value) > 1500f) smooth.snapTo(target)
+        else smooth.animateTo(target, tween(230, easing = LinearEasing))
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 25.dp, vertical = 6.dp)) {
+        Slider(value = (scrub ?: smooth.value).coerceIn(0f, max), onValueChange = { scrub = it },
+            onValueChangeFinished = {
+                scrub?.let { value ->
+                    scope.launch {
+                        smooth.snapTo(value)
+                        seek(value.toLong())
+                        scrub = null
+                    }
+                }
+            }, valueRange = 0f..max, enabled = duration > 0)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            val elapsed = (scrub?.toLong() ?: position) / 1000
+            val elapsedText = remember(elapsed) { formatTime(elapsed * 1000) }
+            val durationText = remember(duration) { formatTime(duration) }
+            Text(elapsedText, color = Muted, style = MaterialTheme.typography.labelMedium)
+            Text(durationText, color = Muted, style = MaterialTheme.typography.labelMedium)
+        }
     }
 }
 
@@ -665,15 +731,10 @@ private fun MiniPlayer(state: PlaybackState, toggle: () -> Unit, next: () -> Uni
 private fun PlayerScreen(state: PlaybackState, likes: Set<String>, vm: FlexViewModel,
     onBack: () -> Unit, onQueue: () -> Unit, onAdd: (Track) -> Unit) {
     val track = state.track
-    var scrub by remember(track?.id) { mutableStateOf<Float?>(null) }
-    val position = scrub?.toLong() ?: state.position
-    val max = state.duration.coerceAtLeast(1L)
-    val smoothPosition by animateFloatAsState(state.position.toFloat().coerceIn(0f, max.toFloat()),
-        tween(if (state.playing) 380 else 120), label = "Player seek progress")
     val coverScale by animateFloatAsState(if (state.playing) 1f else .94f,
-        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow), label = "Player artwork scale")
+        tween(200, easing = FastOutSlowInEasing), label = "Player artwork scale")
     val playRadius by animateDpAsState(if (state.playing) 26.dp else 41.dp,
-        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium), label = "Play button shape")
+        tween(180, easing = FastOutSlowInEasing), label = "Play button shape")
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.KeyboardArrowDown, "Minimize player") }
@@ -691,8 +752,8 @@ private fun PlayerScreen(state: PlaybackState, likes: Set<String>, vm: FlexViewM
                     Crossfade(targetState = track,
                         modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth().aspectRatio(1f).graphicsLayer {
                             scaleX = coverScale; scaleY = coverScale
-                        }, animationSpec = tween(320), label = "Album artwork") { artworkTrack ->
-                        Artwork(artworkTrack, Modifier.fillMaxSize(), 32)
+                        }, animationSpec = tween(200), label = "Album artwork") { artworkTrack ->
+                        Artwork(artworkTrack, Modifier.fillMaxSize(), 32, sizeHint = 960)
                     }
                 }
             }
@@ -708,7 +769,7 @@ private fun PlayerScreen(state: PlaybackState, likes: Set<String>, vm: FlexViewM
                     }
                     val liked = track.id in likes
                     val heartScale by animateFloatAsState(if (liked) 1.18f else 1f,
-                        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium), label = "Favorite feedback")
+                        tween(160, easing = FastOutSlowInEasing), label = "Favorite feedback")
                     IconButton(onClick = { vm.toggleLike(track) }) {
                         Crossfade(targetState = liked, animationSpec = tween(150), label = "Favorite icon") { isLiked ->
                             Icon(if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -718,17 +779,7 @@ private fun PlayerScreen(state: PlaybackState, likes: Set<String>, vm: FlexViewM
                     }
                 }
             }
-            item {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 25.dp, vertical = 6.dp)) {
-                    Slider(value = (scrub ?: smoothPosition).coerceIn(0f, max.toFloat()), onValueChange = { scrub = it },
-                        onValueChangeFinished = { scrub?.let { vm.seek(it.toLong()) }; scrub = null },
-                        valueRange = 0f..max.toFloat(), enabled = state.duration > 0)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(formatTime(position), color = Muted, style = MaterialTheme.typography.labelMedium)
-                        Text(formatTime(state.duration), color = Muted, style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-            }
+            item("seekbar") { PlayerSeekBar(track.id, state.duration, state.playing, vm.position, vm::seek) }
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -803,7 +854,7 @@ private fun SettingsScreen(state: LibraryState, scan: () -> Unit, importFiles: (
             item { SectionTitle("About") }
             item {
                 Column(Modifier.padding(horizontal = 22.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Surface).padding(18.dp)) {
-                    Text("Flex 1.1", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Flex 1.2", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
                     Text("A local-first music player. No account, streaming service, or network connection required.", color = Muted)
                 }

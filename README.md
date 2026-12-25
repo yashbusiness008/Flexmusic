@@ -3,6 +3,12 @@
 An independent, local-first music player implemented in Kotlin and Jetpack Compose / Material 3.
 Flex uses a charcoal palette, rounded tiles, and optional mint or lavender accents. It is not a clone of any other app.
 
+## Version 1.2 — Smooth performance
+
+Shorter page transitions and an independently layered full-screen player avoid animating layout height. A separate position stream updates only the seek/progress widgets; queue snapshots are rebuilt only on timeline/catalog changes. Track, album and playlist lookups use a prebuilt index. Search and sort work runs off the UI thread. Size-specific artwork decoding uses two workers and a bounded cache. The playback indicator uses a single draw-only animation and stops when covered. Palette changes are immediate to avoid invalidating the entire screen per frame.
+
+The changes target likely sources of UI lag; no physical-device frame timing has been measured.
+
 ## Version 1.1 — Motion update
 
 Animated page navigation and mini-player expansion, springy navigation and row interactions, play/pause and favorite transitions, artwork crossfades, eased seek progress and accent colors. The playback indicator is decorative and not audio-reactive. The status bar now uses light system icons on the dark theme.
