@@ -23,6 +23,14 @@ Full source revisions, license terms and exact changes are listed in [THIRD_PART
 
 - [Openverse](https://openverse.org/) — open music catalog metadata via the [public API](https://api.openverse.org/v1/). No Openverse source code or recordings are bundled.
 
+- [Apple iTunes Search API](https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/) — official commercial music metadata and store/player links; no protected audio or preview files are fetched by Flex.
+
+## Version 2.3.0 — Commercial song discovery
+
+Search now has **Songs**, **Open music**, and **Library** tabs. Songs searches the official Apple iTunes music catalog for India, with explicit results excluded. It displays song metadata and opens the supplied official Apple Music/iTunes link when selected. This is discovery and a handoff to the provider's authorized player, not full in-app streaming. Full commercial playback inside Flex would require a supported, authorized provider integration such as MusicKit with developer credentials and user authorization.
+
+The previous Openverse streaming option remains under **Open music**. Flex never accesses Apple preview audio, extracts media URLs from streaming services, or bundles commercial recordings. Search terms are sent to the selected catalog when submitted. Users may need an account or subscription at the official provider. Tests use synthetic metadata; live catalog responses and device handoff require device testing.
+
 ## Version 2.2.0 — Online music
 
 Home → **Browse online music**, or Search → **Online**, lets you search Openverse for music marked public domain (PDM) or CC0. Results are limited to music, HTTPS direct audio files, accepted license evidence, and non-sensitive catalog results. Tap a result to view its creator, source and license links, then Play. The current metadata is rechecked before starting a selected online track. The provider serves the actual audio via Media3.

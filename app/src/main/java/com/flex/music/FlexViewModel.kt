@@ -69,6 +69,9 @@ class FlexViewModel(application: Application) : AndroidViewModel(application) {
     val position = _position.asStateFlow()
     private var playJob: Job? = null
     private var onlineSearchJob: Job? = null
+    private var popularSearchJob: Job? = null
+    private val _popularSearch = MutableStateFlow(PopularSearchState())
+    internal val popularSearch = _popularSearch.asStateFlow()
     private val _onlineSearch = MutableStateFlow(OpenMusicResult())
     internal val onlineSearch = _onlineSearch.asStateFlow()
     private val _message = MutableStateFlow<String?>(null)
@@ -155,6 +158,23 @@ class FlexViewModel(application: Application) : AndroidViewModel(application) {
                 result.third > 0 -> "${result.second} imported; ${result.third} could not be opened."
                 result.second == 0 -> "These files are already in your library."
                 else -> "${result.second} audio file(s) imported."
+            }
+        }
+    }
+
+    fun searchPopular(query: String) {
+        val q = query.trim().take(120)
+        if (q.isBlank()) return
+        popularSearchJob?.cancel()
+        _popularSearch.value = PopularSearchState(query = q, loading = true)
+        popularSearchJob = viewModelScope.launch {
+            try {
+                _popularSearch.value = PopularSearchState(query = q, songs = PopularMusicCatalog.search(q))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _popularSearch.value = PopularSearchState(query = q,
+                    error = "Music catalog unavailable. Check your connection or try again later.")
             }
         }
     }

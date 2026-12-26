@@ -184,7 +184,7 @@ private fun FlexApp(vm: FlexViewModel = viewModel()) {
     val playback by vm.playback.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.HOME.name) }
-    var searchOnline by rememberSaveable { mutableStateOf(true) }
+    var musicSearchMode by rememberSaveable { mutableStateOf("popular") }
     var collectionKind by rememberSaveable { mutableStateOf<String?>(null) }
     var collectionId by rememberSaveable { mutableStateOf("") }
     var showPlayer by rememberSaveable { mutableStateOf(false) }
@@ -292,8 +292,8 @@ private fun FlexApp(vm: FlexViewModel = viewModel()) {
                                 }
                                 is FlexDestination.Browse -> when (screen.tab) {
                                     Tab.HOME -> HomeScreen(library, playback.track?.id, importAudio, scan, openCollection, playTrack,
-                                        onOnline = { searchOnline = true; tab = Tab.SEARCH.name; backCollection() }) { selectedTrack = it }
-                                    Tab.SEARCH -> SearchScreen(library, playback.track?.id, vm, searchOnline, { searchOnline = it },
+                                        onOnline = { musicSearchMode = "popular"; tab = Tab.SEARCH.name; backCollection() }) { selectedTrack = it }
+                                    Tab.SEARCH -> SearchScreen(library, playback.track?.id, vm, musicSearchMode, { musicSearchMode = it },
                                         openCollection, playTrack) { selectedTrack = it }
                                     Tab.LIBRARY -> LibraryScreen(library, importAudio, { playlistDialog = true }, openCollection)
                                     Tab.SETTINGS -> SettingsScreen(library, scan, importAudio, vm::setAccent)
@@ -499,17 +499,21 @@ private fun AlbumCard(album: Album, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SearchScreen(state: LibraryState, current: String?, vm: FlexViewModel, online: Boolean,
-    setOnline: (Boolean) -> Unit, onCollection: (Collection) -> Unit,
+private fun SearchScreen(state: LibraryState, current: String?, vm: FlexViewModel, mode: String,
+    setMode: (String) -> Unit, onCollection: (Collection) -> Unit,
     onTrack: (List<Track>, Int) -> Unit, onMenu: (Track) -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopTitle("Search")
         Row(Modifier.padding(horizontal = 22.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FilterChip(selected = online, onClick = { setOnline(true) }, label = { Text("Online") })
-            FilterChip(selected = !online, onClick = { setOnline(false) }, label = { Text("Library") })
+            FilterChip(selected = mode == "popular", onClick = { setMode("popular") }, label = { Text("Songs") })
+            FilterChip(selected = mode == "open", onClick = { setMode("open") }, label = { Text("Open music") })
+            FilterChip(selected = mode == "library", onClick = { setMode("library") }, label = { Text("Library") })
         }
-        if (online) OnlineSearchPanel(vm, current) { onTrack(listOf(it), 0) }
-        else LibrarySearchResults(state, current, onCollection, onTrack, onMenu)
+        when (mode) {
+            "open" -> OnlineSearchPanel(vm, current) { onTrack(listOf(it), 0) }
+            "library" -> LibrarySearchResults(state, current, onCollection, onTrack, onMenu)
+            else -> PopularSearchPanel(vm)
+        }
     }
 }
 
@@ -917,9 +921,9 @@ private fun SettingsScreen(state: LibraryState, scan: () -> Unit, importFiles: (
             item { SectionTitle("About") }
             item {
                 Column(Modifier.padding(horizontal = 22.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Surface).padding(18.dp)) {
-                    Text("Flex 2.2.0", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Flex 2.3.0", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
-                    Text("Local files work offline. Online search and streaming use Openverse and the recording provider; no account required.", color = Muted)
+                    Text("Local files work offline. Discover commercial songs through the Apple catalog, or stream open recordings from Openverse in Flex.", color = Muted)
                 }
             }
             item { SectionTitle("Credits") }
@@ -1025,6 +1029,14 @@ private fun SettingsScreen(state: LibraryState, scan: () -> Unit, importFiles: (
                         runCatching { uriHandler.openUri("https://openverse.org") }
                             .onFailure { Toast.makeText(context, "No browser available", Toast.LENGTH_SHORT).show() }
                     }, contentPadding = PaddingValues(horizontal = 0.dp)) { Text("View catalog project") }
+                    HorizontalDivider(color = SurfaceHigh)
+                    Spacer(Modifier.height(12.dp))
+                    Text("Apple music catalog", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Official iTunes Search API · metadata and links to the official player", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = {
+                        runCatching { uriHandler.openUri("https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/") }
+                            .onFailure { Toast.makeText(context, "No browser available", Toast.LENGTH_SHORT).show() }
+                    }, contentPadding = PaddingValues(horizontal = 0.dp)) { Text("View API documentation") }
                     HorizontalDivider(color = SurfaceHigh)
                     Spacer(Modifier.height(12.dp))
                     Text("Flex source and license", fontWeight = FontWeight.SemiBold)

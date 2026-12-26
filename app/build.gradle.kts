@@ -10,8 +10,8 @@ android {
         applicationId = "com.flex.music"
         minSdk = 24
         targetSdk = 35
-        versionCode = 7
-        versionName = "2.2.0"
+        versionCode = 8
+        versionName = "2.3.0"
     }
     // Release-like APK for performance testing, without a production signing key.
     // Keep the normal release signing configuration untouched.
