@@ -83,14 +83,11 @@ object DiscordPresence {
      */
     const val APPLICATION_ID = "1552563991426105414"
 
-    /**
-     * Repo the card's buttons open — this Android project, so "Get LastWave"
-     * lands on the native build.
-     */
-    const val PROJECT_URL = "https://github.com/Clash-Projects/LastWave-Native"
+    /** FlexMusic source and release links for the listening card. */
+    const val PROJECT_URL = "https://github.com/yashbusiness008/FlexMusic"
     const val RELEASES_URL = "$PROJECT_URL/releases"
     const val DEFAULT_BUTTON_1 = "Listen On FlexMusic"
-    const val DEFAULT_BUTTON_2 = "LastWave source"
+    const val DEFAULT_BUTTON_2 = "FlexMusic source"
 
     /** Discord truncates nothing for us: over-long fields are dropped. */
     const val MAX_FIELD = 120
@@ -120,7 +117,7 @@ object DiscordPresence {
      * upload is required.
      */
     const val DISCORD_LOGO_URL =
-        "https://raw.githubusercontent.com/Clash-Projects/LastWave-Native/main/assets/lastwave_logo.png"
+        "https://raw.githubusercontent.com/yashbusiness008/FlexMusic/main/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
 
     /** 2 = "Listening to". */
     const val TYPE_LISTENING = 2

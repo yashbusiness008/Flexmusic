@@ -153,7 +153,7 @@ class DiscordPresenceTest {
         assertEquals("https://lh3.googleusercontent.com/cover=abc", playing["large_image"]?.jsonPrimitive?.content)
         // The brand badge is the same hosted logo on every track, and its
         // tooltip carries the measured audio-format line.
-        assertEquals(DiscordPresence.DISCORD_LOGO_URL, playing["small_image"]?.jsonPrimitive?.content)
+        assertEquals("https://raw.githubusercontent.com/yashbusiness008/FlexMusic/main/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png", playing["small_image"]?.jsonPrimitive?.content)
         assertEquals(
             "FlexMusic \u00B7 Hi-Res Lossless \u00B7 24-bit \u00B7 96 kHz",
             playing["small_text"]?.jsonPrimitive?.content,
@@ -180,10 +180,10 @@ class DiscordPresenceTest {
             "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             buttons[0].jsonObject["url"]?.jsonPrimitive?.content,
         )
-        assertEquals("LastWave source", buttons[1].jsonObject["label"]?.jsonPrimitive?.content)
+        assertEquals("FlexMusic source", buttons[1].jsonObject["label"]?.jsonPrimitive?.content)
         // Native build, not the desktop one.
         assertEquals(
-            "https://github.com/Clash-Projects/LastWave-Native",
+            "https://github.com/yashbusiness008/FlexMusic",
             buttons[1].jsonObject["url"]?.jsonPrimitive?.content,
         )
 
@@ -191,7 +191,7 @@ class DiscordPresenceTest {
         // to deep-link, so it falls back to the releases page.
         val local = DiscordPresence.buildActivity(state(track = track(videoId = null)), NOW_MS)["buttons"]!!.jsonArray
         assertEquals(
-            "https://github.com/Clash-Projects/LastWave-Native/releases",
+            "https://github.com/yashbusiness008/FlexMusic/releases",
             local[0].jsonObject["url"]?.jsonPrimitive?.content,
         )
     }
