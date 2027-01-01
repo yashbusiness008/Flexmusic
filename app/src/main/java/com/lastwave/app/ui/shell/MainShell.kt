@@ -235,12 +235,6 @@ class MainShellViewModel @Inject constructor(
             settingsPreferences.setSuppressYouTubeLoginPrompt(suppress)
         }
     }
-
-    fun setDismissedJoinSupportPrompt(dismissed: Boolean = true) {
-        viewModelScope.launch {
-            settingsPreferences.setDismissedJoinSupportPrompt(dismissed)
-        }
-    }
 }
 
 internal enum class MainTab(val labelRes: Int) {
@@ -302,7 +296,6 @@ fun MainShell(
     val spotifyDisplayName by mainShellViewModel.spotifyDisplayName.collectAsStateWithLifecycle(initialValue = null)
     val settings by mainShellViewModel.settings.collectAsStateWithLifecycle(initialValue = null)
     var promptDismissedThisSession by rememberSaveable { mutableStateOf(false) }
-    var joinSupportDismissedThisSession by rememberSaveable { mutableStateOf(false) }
 
     val profileImageViewModel: com.lastwave.app.ui.home.ProfileImageViewModel = hiltViewModel()
     val customProfileImage by profileImageViewModel.image.collectAsStateWithLifecycle()
@@ -319,22 +312,9 @@ fun MainShell(
     }
 
     val currentSettings = settings
-    val shouldShowJoinSupport = currentSettings != null &&
-        !currentSettings.hasDismissedJoinSupportPrompt &&
-        !joinSupportDismissedThisSession
-
     val launching = com.lastwave.app.ui.common.launchBrandVisible()
-    if (shouldShowJoinSupport && !launching) {
-        JoinSupportDialog(
-            onDismiss = {
-                mainShellViewModel.setDismissedJoinSupportPrompt(true)
-                joinSupportDismissedThisSession = true
-            },
-        )
-    }
 
     val shouldShowLoginPrompt = currentSettings != null &&
-        !shouldShowJoinSupport &&
         !ytConnection.isConnected &&
         currentSettings.enabledHttpAddons.isEmpty() &&
         !currentSettings.suppressYouTubeLoginPrompt &&
@@ -446,7 +426,7 @@ fun MainShell(
                 onOpenYouTubeLogin = onOpenYouTubeLogin,
                 feedTapEvents = feedTapEvents,
                 tipEligible = isCurrent() && !launching && !previewingHome && !showAccountMenu &&
-                    !shouldShowLoginPrompt && !shouldShowJoinSupport && pagerState.settledPage == feedIndex &&
+                    !shouldShowLoginPrompt && pagerState.settledPage == feedIndex &&
                     !pagerState.isScrollInProgress,
             ) }
         }
