@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="splash_background">#FF1B111A</color>
+    <color name="ic_launcher_background">#FFFFB1D0</color>
+    <color name="splash_logo_foreground">#FF311B2A</color>
+    <color name="ic_launcher_background_desktop">#FFE7C9FF</color>
+    <color name="ic_launcher_background_white">#FFFFFFFF</color>
+    <color name="ic_launcher_background_black">#FF000000</color>
+    <color name="splash_logo_foreground_desktop">#FF47204C</color>
+    <color name="splash_logo_foreground_white">#FF000000</color>
+    <color name="splash_logo_foreground_black">#FFFFFFFF</color>
+</resources>

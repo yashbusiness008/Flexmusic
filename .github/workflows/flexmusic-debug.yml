@@ -1,0 +1,36 @@
+name: FlexMusic Android
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: flexmusic-debug-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Assemble FlexMusic for ARM64
+        run: |
+          ./gradlew --no-configuration-cache --no-scan --max-workers=3 -PtargetAbis=arm64-v8a :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk FlexMusic-arm64-debug.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --verbose FlexMusic-arm64-debug.apk
+          "$tools/aapt2" dump badging FlexMusic-arm64-debug.apk > badging.txt
+          grep "package: name='com.flexmusic.app'" badging.txt
+          unzip -Z1 FlexMusic-arm64-debug.apk | grep '^lib/arm64-v8a/.*\.so$'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FlexMusic-arm64-debug
+          path: FlexMusic-arm64-debug.apk
+          if-no-files-found: error

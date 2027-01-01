@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlexMusic</string>
+    <string name="tile_now_playing">FlexMusic Now Playing</string>
+    <string name="tile_now_playing_desc">View and control currently playing track on FlexMusic</string>
+    <string name="complication_now_playing">FlexMusic Music</string>
+    <string name="watch_only">This is the FlexMusic app for watches. Install the phone version of FlexMusic on this device.</string>
+</resources>
