@@ -398,9 +398,14 @@ fun FeedScreen(
         // starting below the header exactly as before.
         val feedGlass = com.lastwave.app.ui.theme.isLiquidGlassBackdropSupported() && !isPodcastsActive
         val feedBackgroundColor = MaterialTheme.colorScheme.background.copy(alpha = 1f)
+        val forest = com.lastwave.app.ui.theme.LocalForestGlass.current && !isPodcastsActive
+        val forestWash = remember {
+            Brush.verticalGradient(0f to Color(0xFF112B26), .32f to Color(0xFF214C41),
+                .72f to Color(0xFF12211F), 1f to Color(0xFF101213))
+        }
         val feedBackdrop = if (feedGlass) {
             com.lastwave.app.ui.theme.rememberLayerBackdrop {
-                drawRect(feedBackgroundColor)
+                if (forest) drawRect(forestWash) else drawRect(feedBackgroundColor)
                 drawContent()
             }
         } else null
@@ -413,7 +418,8 @@ fun FeedScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .adaptiveContentWidth(maxWidth = 920.dp),
+                .adaptiveContentWidth(maxWidth = 920.dp)
+                .then(if (forest) Modifier.background(forestWash) else Modifier),
         ) {
             PullToRefreshBox(
                 isRefreshing = state.isRefreshIndicatorVisible,

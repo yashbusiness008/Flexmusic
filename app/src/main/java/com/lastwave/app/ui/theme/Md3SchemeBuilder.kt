@@ -297,6 +297,30 @@ object Md3SchemeBuilder {
         val blush = Color(0xFFFFB1D0)
         val plum = Color(0xFF311B2A)
         val deepPlum = Color(0xFF1B111A)
+        if (liquidGlass && !amoled) {
+            val ink = Color(0xFF10231F)
+            val white = Color(0xFFF2FBF7)
+            return darkColorScheme(
+                primary = blush, onPrimary = plum,
+                primaryContainer = Color(0xFF603047), onPrimaryContainer = Color(0xFFFFDCEB),
+                secondary = Color(0xFFA2DACA), onSecondary = ink,
+                secondaryContainer = Color(0xFF264E45), onSecondaryContainer = Color(0xFFD7FFF3),
+                tertiary = Color(0xFFE4C3FF), onTertiary = plum,
+                tertiaryContainer = Color(0xFF503859), onTertiaryContainer = Color(0xFFF6E1FF),
+                background = Color(0xFF081411), onBackground = white,
+                surface = Color(0xFF122420), onSurface = white,
+                surfaceDim = Color(0xFF0C1816), surfaceBright = Color(0xFF354E47),
+                surfaceContainerLowest = Color(0xFF091310),
+                surfaceContainerLow = Color(0xFF122922),
+                surfaceContainer = Color(0xFF1A332D),
+                surfaceContainerHigh = Color(0xFF233F38),
+                surfaceContainerHighest = Color(0xFF314E47),
+                surfaceVariant = Color(0xFF2B4840), onSurfaceVariant = Color(0xFFCBDFD8),
+                outline = Color(0xFF95B2A9), outlineVariant = Color(0xFF436159),
+                inverseSurface = white, inverseOnSurface = ink, inversePrimary = Color(0xFFA83C6A),
+                surfaceTint = blush,
+            )
+        }
 
         val backgroundCol = if (amoled) Color.Black else deepPlum
         val surfaceCol = if (amoled) Color.Black else plum

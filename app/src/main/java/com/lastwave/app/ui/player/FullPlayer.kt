@@ -339,8 +339,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import com.lastwave.app.ui.common.ExpressiveInlineLoadingIndicator
 import com.lastwave.app.ui.common.ExpressiveMotion
-import com.lastwave.app.ui.support.LocalSupportPrompt
-import com.lastwave.app.ui.support.SupportPromptArtwork
 import com.lastwave.app.ui.common.PlaylistCover
 import com.lastwave.app.ui.common.TrackContextMenuSheet
 import com.lastwave.app.ui.common.TrackMenuCapabilities
@@ -438,12 +436,6 @@ internal fun FullPlayer(
     val textContext = LocalContext.current
 
     val track = state.current ?: return
-    val supportArtworkVisible = LocalSupportPrompt.current?.artworkVisible == true
-    val supportArtworkAlpha by animateFloatAsState(
-        targetValue = if (supportArtworkVisible) 0f else 1f,
-        animationSpec = ExpressiveMotion.effectsDefault(),
-        label = "supportArtworkAlpha",
-    )
     val haptics = LocalHapticFeedback.current
     val windowActive = rememberPlayerWindowActive()
     val motion = com.lastwave.app.ui.theme.LocalRenderingPolicy.current.decorativeMotion
@@ -952,7 +944,7 @@ internal fun FullPlayer(
             resetKey = videoFullscreenActive,
             onBack = { isVideoFullscreen = false },
         ) {
-            SupportPromptArtwork(Modifier.fillMaxSize(), accent = ambientColor) {
+            Box(Modifier.fillMaxSize()) {
                 FullscreenLandscapeVideoStage(
                     track = track,
                     musicPlayer = player,
@@ -1084,7 +1076,7 @@ internal fun FullPlayer(
                 if (queueOpen || !queueTransition.currentState) queueExitedByPredictiveBack = false
             }
             val heroAlpha by animateFloatAsState(
-                targetValue = if (currentTab == FullPlayerTab.NOW_PLAYING && !supportArtworkVisible) 1f else 0f,
+                targetValue = if (currentTab == FullPlayerTab.NOW_PLAYING) 1f else 0f,
                 animationSpec = if (queueExitedByPredictiveBack && currentTab == FullPlayerTab.NOW_PLAYING) {
                     snap()
                 } else {
@@ -1096,7 +1088,9 @@ internal fun FullPlayer(
                 val measured = if (heroBottomPx > 0f) heroBottomPx else bgHeight * 0.54f
                 maxOf(measured, minOf(bgWidth, bgHeight * 0.85f)).toDp()
             }
+            val forest = com.lastwave.app.ui.theme.LocalForestGlass.current
             val heroBottomScrim = when {
+                forest && !mediaBackgroundVisible -> Color(0xFF0A1B17)
                 isSolidBg && !mediaBackgroundVisible -> solidSurface
                 isMonetColorsBg && !mediaBackgroundVisible -> monetColorsSurface
                 else -> Color.Black
@@ -1307,10 +1301,10 @@ internal fun FullPlayer(
                                 .fillMaxSize()
                                 .background(
                                     Brush.verticalGradient(
-                                        0.00f to Color.Black.copy(alpha = 0.35f),
+                                        0.00f to (if (forest) Color(0xFF133D32) else Color.Black).copy(alpha = 0.35f),
                                         0.28f to Color.Black.copy(alpha = 0.15f),
                                         0.65f to Color.Black.copy(alpha = 0.40f),
-                                        1.00f to Color.Black.copy(alpha = 0.72f),
+                                        1.00f to (if (forest) Color(0xFF081A16) else Color.Black).copy(alpha = 0.72f),
                                     )
                                 )
                         )
@@ -1771,9 +1765,8 @@ internal fun FullPlayer(
                                         }
                                     }
 
-                                    SupportPromptArtwork(
+                                    Box(
                                         modifier = Modifier.fillMaxWidth().weight(1f),
-                                        accent = ambientColor,
                                     ) {
                                     BoxWithConstraints(
                                         modifier = Modifier
@@ -2820,7 +2813,7 @@ internal fun FullPlayer(
                         onEnterPortraitFullscreen = { videoFullBleedOverride = false },
                         fullBleed = true,
                         modifier = Modifier.fillMaxSize(),
-                        artworkAlpha = supportArtworkAlpha,
+                        artworkAlpha = 1f,
                         overlay = { basePlayerContent(lastBaseTab) },
                     )
                 } else {

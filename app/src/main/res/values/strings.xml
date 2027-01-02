@@ -122,6 +122,7 @@
     <string name="settings_ios_theme_sub">Glass switches and grouped controls</string>
     <string name="settings_lastwave_theme">FlexMusic Signature Theme</string>
     <string name="settings_lastwave_theme_sub">FlexMusic • Soft Pink &amp; Plum</string>
+    <string name="flex_forest_palette">Light · Pink Orbit  •  Dark · Forest Glass</string>
     <string name="settings_amoled">AMOLED Mode</string>
     <string name="settings_amoled_sub">Pure black background (Dark mode only)</string>
     <string name="settings_legacy_colors">Use legacy colours</string>

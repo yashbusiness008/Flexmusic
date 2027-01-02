@@ -35,7 +35,8 @@ internal fun PinkOrbit(
     onDownloads: () -> Unit,
     onExplore: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(30.dp)
+    val forest = com.lastwave.app.ui.theme.LocalForestGlass.current
+    val shape = RoundedCornerShape(if (forest) 24.dp else 30.dp)
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
         Box(
@@ -47,8 +48,13 @@ internal fun PinkOrbit(
                 painterResource(R.drawable.orbit_dusk), null, Modifier.matchParentSize(),
                 contentScale = ContentScale.FillBounds,
             )
+            if (forest) {
+                Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
+                    0f to Color.Transparent, .38f to Color(0x33152F29), 1f to Color(0xEA081612),
+                )))
+            }
             Column(
-                Modifier.fillMaxWidth(.66f).padding(start = 20.dp, top = 21.dp, bottom = 20.dp),
+                Modifier.fillMaxWidth(.66f).padding(start = 20.dp, top = if (forest) 64.dp else 21.dp, bottom = 20.dp),
             ) {
                 Text("F L E X   /   0 1", color = Color(0xFFFFCAE0), fontSize = 11.sp,
                     fontWeight = FontWeight.Bold, maxLines = 1)
@@ -77,6 +83,7 @@ internal fun PinkOrbit(
                 Box(
                     Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape)
                         .background(if (index == 0) colors.primaryContainer else colors.surfaceContainerHigh)
+                        .then(if (forest) Modifier.border(1.dp, Color.White.copy(alpha = .17f), CircleShape) else Modifier)
                         .clickable(onClick = action).padding(6.dp),
                     contentAlignment = Alignment.Center,
                 ) {

@@ -1679,7 +1679,10 @@ fun SettingsScreen(
                                 iconContainer = MaterialTheme.colorScheme.primaryContainer,
                                 iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 title = stringResource(R.string.settings_lastwave_theme),
-                                subtitle = stringResource(R.string.settings_lastwave_theme_sub),
+                                subtitle = stringResource(
+                                    if (theme?.liquidGlass == true && theme?.amoled != true) R.string.flex_forest_palette
+                                    else R.string.settings_lastwave_theme_sub,
+                                ),
                                 checked = theme?.isLastWaveTheme ?: false,
                                 onCheckedChange = viewModel::setLastWaveTheme,
                                 position = position,

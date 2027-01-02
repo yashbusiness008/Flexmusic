@@ -6,7 +6,6 @@ import com.lastwave.app.ui.common.destinationBlur
 import com.lastwave.app.data.skin.SkinPart
 import com.lastwave.app.ui.theme.SkinPartTheme
 import com.lastwave.app.data.local.SeekbarStyle
-import com.lastwave.app.ui.support.SupportPromptHost
 import com.lastwave.app.ui.player.automix.rememberAutoMixWaveforms
 import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -690,7 +689,6 @@ fun PlayerHost(
     } else {
         14.dp
     }
-    SupportPromptHost(artworkVisible = expanded && currentTab == FullPlayerTab.NOW_PLAYING && !playerLyrics) {
     CompositionLocalProvider(
         LocalMusicPlayer provides viewModel.player,
         LocalPlayerOpen provides playerOpen,
@@ -974,7 +972,6 @@ fun PlayerHost(
                     .zIndex(100f),
             )
         }
-    }
     }
 }
 

@@ -515,7 +515,8 @@ internal fun MiniPlayer(
     val density = LocalDensity.current
     val swipeThresholds = remember(density) { miniPlayerSwipeThresholds(density) }
     val isTablet = isTabletOrWideScreen()
-    val shape = SkinCornerShape(100)
+    val forest = com.lastwave.app.ui.theme.LocalForestGlass.current
+    val shape = if (forest) SkinCornerShape(20.dp) else SkinCornerShape(100)
     val positionedModifier = modifier
         .windowInsetsPadding(
             WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
@@ -683,6 +684,7 @@ internal fun MiniPlayer(
             Surface(
                 shape = shape,
                 color = if (isGlass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
+                border = if (forest) androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .18f)) else null,
                 tonalElevation = 0.dp,
                 shadowElevation = if (isGlass) 0.dp else 10.dp,
                 modifier = Modifier.fillMaxWidth().then(

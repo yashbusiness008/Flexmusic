@@ -63,6 +63,7 @@ import com.lastwave.app.data.local.ThemeMode
 internal val LocalIosTheme = staticCompositionLocalOf { false }
 
 val LocalIsDarkTheme = staticCompositionLocalOf { true }
+internal val LocalForestGlass = staticCompositionLocalOf { false }
 /** Shared composition local indicating whether bottom navigation tabs are hidden. */
 val LocalHideNavTabs = staticCompositionLocalOf { false }
 /** Selected custom app typeface (Settings > Appearance > App Font). */
@@ -141,6 +142,7 @@ private fun SkinnedTheme(themeState: ThemeUiState, skin: Skin?, scheme: SkinnedS
             LocalRadioSurfaces provides scheme.tones,
             LocalLiquidGlass provides (policy.liveGlass && themeState.liquidGlass && skin?.theme?.glass != false),
             LocalIsDarkTheme provides scheme.isDark,
+            LocalForestGlass provides (scheme.isDark && themeState.isLastWaveTheme && themeState.liquidGlass && !themeState.amoled && skin == null),
             LocalSkin provides skin,
             LocalSkinOutline provides cardOutline,
             LocalSkinCorners provides remember(cornerFactor) { SkinCornerScale(cornerFactor) },
