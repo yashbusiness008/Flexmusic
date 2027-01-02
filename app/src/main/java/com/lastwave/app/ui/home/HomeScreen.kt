@@ -296,7 +296,9 @@ internal fun StatisticsScreen(
                     title = stringResource(R.string.nav_stats),
                     backdrop = backdrop,
                     actions = {
-                        HeaderActionIcon(Icons.Rounded.Search, "Search", onOpenSearch)
+                        if (!com.lastwave.app.ui.shell.hasFixedSearchDock()) {
+                            HeaderActionIcon(Icons.Rounded.Search, stringResource(R.string.search_cd), onOpenSearch)
+                        }
                         HeaderActionButton(
                             label = stringResource(R.string.settings),
                             onClick = onOpenSettings,

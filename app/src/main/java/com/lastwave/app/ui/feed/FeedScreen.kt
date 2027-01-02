@@ -1741,7 +1741,9 @@ fun FeedScreen(
                 containerColor = if (isPodcastsActive) Color.Transparent else Color.Unspecified,
                 backdrop = if (useFeedGlass) feedBackdrop else null,
                 actions = {
-                    HeaderActionIcon(Icons.Rounded.Search, "Search", onOpenSearch)
+                    if (!com.lastwave.app.ui.shell.hasFixedSearchDock()) {
+                        HeaderActionIcon(Icons.Rounded.Search, stringResource(R.string.search_cd), onOpenSearch)
+                    }
                     HeaderActionButton(
                         label = stringResource(R.string.settings),
                         onClick = onOpenSettings,

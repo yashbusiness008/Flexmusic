@@ -660,7 +660,10 @@ fun PlayerHost(
 
     val bottomNavSlot = remember { mutableStateOf<BottomNavigationContent>({ _ -> }) }
     // Off: progress stays at 0, which is the classic full bar + full mini player layout.
-    val chromeCollapse = rememberChromeCollapseState(enabled = hasBottomNavigation && settings.collapsingNavBar)
+    val fixedSearchDock = com.lastwave.app.ui.shell.hasFixedSearchDock()
+    val chromeCollapse = rememberChromeCollapseState(
+        enabled = hasBottomNavigation && !fixedSearchDock && settings.collapsingNavBar,
+    )
     // While docking, the card slides down over the fading bar, not under it.
     val chromeDocking by remember { derivedStateOf { chromeCollapse.progress() > 0f } }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -681,6 +684,7 @@ fun PlayerHost(
     val miniBottomPadding = if (hasBottomNavigation) {
         when {
             skinNav != null -> skinNav.clearance.dp
+            fixedSearchDock -> com.lastwave.app.ui.shell.SearchDockClearance
             LocalLiquidTabsNavBar.current || LocalLiquidGlass.current -> 84.dp
             material3NavigationEnabled -> 84.dp
             !LocalLiquidGlass.current -> 94.dp

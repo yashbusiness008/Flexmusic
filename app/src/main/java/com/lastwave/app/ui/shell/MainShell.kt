@@ -394,7 +394,7 @@ fun MainShell(
     val backgroundColor = MaterialTheme.colorScheme.background
     val hideNavTabs = com.lastwave.app.ui.theme.LocalHideNavTabs.current
     val navigationStyle = navigationStyle(LocalMd3NavBar.current, LocalLiquidTabsNavBar.current, LocalLiquidGlass.current)
-    val useKyantLiquidTabs = navigationStyle.liquid && !hideNavTabs && skinNav == null
+    val useKyantLiquidTabs = hasFixedSearchDock()
     val navigationBackdrop = rememberLayerBackdrop {
         drawRect(backgroundColor)
         drawContent()
@@ -445,7 +445,7 @@ fun MainShell(
             state = pagerState,
             beyondViewportPageCount = retainedTabCount,
             modifier = Modifier.fillMaxSize()
-                .then(if (chromeCollapse != null) Modifier.nestedScroll(chromeCollapse.connection) else Modifier)
+                .then(if (!useKyantLiquidTabs && chromeCollapse != null) Modifier.nestedScroll(chromeCollapse.connection) else Modifier)
                 .then(
                 if (useKyantLiquidTabs && navigationBackdrop != null && glassCapable) {
                     Modifier.layerBackdropCompat(navigationBackdrop)
@@ -645,7 +645,7 @@ fun MainShell(
                             )
                         }
                         // A skin's pill takes its own taps, and its merged bar has no pill to tap.
-                        if (skinNav == null) {
+                        if (skinNav == null && !useKyantLiquidTabs) {
                             CollapsedNavPillHitTarget(
                                 progress = collapseProgress,
                                 contentDescription = stringResource(tabs[currentSelectedIndex].labelRes),

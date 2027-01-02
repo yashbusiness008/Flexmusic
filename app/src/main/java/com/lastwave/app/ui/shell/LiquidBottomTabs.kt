@@ -159,7 +159,19 @@ internal fun navigationStyle(material: Boolean, tabs: Boolean, glass: Boolean): 
     else -> NavigationStyle.DEFAULT
 }
 
-// RapleifyGlassNavBar (115cdd8): 5dp inset around 64–98dp tabs, 20dp side margins.
+// A split dock must stay expanded. The single-pill animation uses the entire
+// safe width and would move the selected tab past the rail's leading edge.
+@Composable
+internal fun hasFixedSearchDock(): Boolean =
+    !com.lastwave.app.ui.theme.LocalHideNavTabs.current &&
+        com.lastwave.app.ui.skin.LocalSkin.current?.chrome?.navBar == null &&
+        com.lastwave.app.ui.theme.LocalRenderingPolicy.current.liveGlass &&
+        (com.lastwave.app.ui.theme.LocalLiquidTabsNavBar.current ||
+            com.lastwave.app.ui.theme.LocalLiquidGlass.current)
+
+internal val SearchDockClearance = 62.dp + 12.dp + 14.dp
+
+// Five dp inside each end of the rail, with 64–98 dp per tab when space permits.
 internal fun compactTabsWidth(available: Dp, count: Int): Dp {
     val n = count.coerceAtLeast(1)
     return (((available - 10.dp) / n).coerceIn(64.dp, 98.dp) * n + 10.dp).coerceAtMost(available)
@@ -534,13 +546,14 @@ internal fun LiquidBottomTabsBar(
             .windowInsetsPadding(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
             )
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = 14.dp)
             .padding(top = if (compact) 0.dp else 10.dp, bottom = if (compact) 12.dp else 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        val splitSearch = compact && maxWidth >= (tabs.size * 64 + 80).dp
-        val railWidth = if (splitSearch) maxWidth - 70.dp else maxWidth
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val gap = if (maxWidth < 300.dp) 8.dp else 10.dp
+        val searchSize = if (maxWidth < 300.dp) 50.dp else 58.dp
+        val railWidth = (maxWidth - searchSize - gap).coerceAtLeast(0.dp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
             LiquidBottomTabs(
                 compact = compact,
                 selectedTabIndex = { selectedIndex },
@@ -554,7 +567,7 @@ internal fun LiquidBottomTabsBar(
                 liquidGlassEnabled = glassCapable,
                 collapseProgress = collapseProgress,
                 modifier = Modifier
-                    .widthIn(max = if (compact) compactTabsWidth(railWidth, tabs.size) else 360.dp)
+                    .widthIn(max = if (compact) compactTabsWidth(railWidth, tabs.size) else minOf(360.dp, railWidth))
                     .fillMaxWidth()
                     .testTag("liquid_bottom_tabs_bar"),
             ) {
@@ -610,19 +623,17 @@ internal fun LiquidBottomTabsBar(
                     }
                 }
             }
-            if (splitSearch) {
-                androidx.compose.material3.Surface(
-                    onClick = onSearch,
-                    shape = androidx.compose.foundation.shape.CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .94f),
-                    contentColor = MaterialTheme.colorScheme.primary,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .4f)),
-                    shadowElevation = 4.dp,
-                    modifier = Modifier.size(60.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        androidx.compose.material3.Icon(Icons.Rounded.Search, stringResource(com.lastwave.app.R.string.search_cd))
-                    }
+            androidx.compose.material3.Surface(
+                onClick = onSearch,
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .94f),
+                contentColor = MaterialTheme.colorScheme.primary,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .4f)),
+                shadowElevation = 4.dp,
+                modifier = Modifier.size(searchSize),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Icon(Icons.Rounded.Search, stringResource(com.lastwave.app.R.string.search_cd))
                 }
             }
         }

@@ -125,6 +125,7 @@ object FloatingNavDefaults {
         val basePadding = when {
             hideNav -> 16.dp
             skinNav != null -> skinNav.clearance.dp
+            hasFixedSearchDock() -> SearchDockClearance
             LocalLiquidTabsNavBar.current || LocalLiquidGlass.current -> 84.dp
             LocalMd3NavBar.current -> ContentBottomPadding
             !LocalLiquidGlass.current -> 94.dp

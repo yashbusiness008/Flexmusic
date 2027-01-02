@@ -1834,6 +1834,7 @@ fun SettingsScreen(
 
                         item {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val fixedSearchDock = com.lastwave.app.ui.shell.hasFixedSearchDock()
                     SectionLabel(stringResource(R.string.settings_section_navigation_menus))
                     SettingsGroup(rowCount = 3) { index, position ->
                         when (index) {
@@ -1842,8 +1843,9 @@ fun SettingsScreen(
                                 iconContainer = MaterialTheme.colorScheme.secondaryContainer,
                                 iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                                 title = stringResource(R.string.settings_collapsing_nav_bar),
-                                subtitle = stringResource(R.string.settings_collapsing_nav_bar_sub),
-                                checked = misc.collapsingNavBar,
+                                subtitle = stringResource(if (fixedSearchDock) R.string.fixed_dock_hint else R.string.settings_collapsing_nav_bar_sub),
+                                enabled = !fixedSearchDock,
+                                checked = !fixedSearchDock && misc.collapsingNavBar,
                                 onCheckedChange = viewModel::setCollapsingNavBar,
                                 position = position,
                                 isHighlighted = (highlightedSettingId == "appearance.collapsing_nav_bar"),

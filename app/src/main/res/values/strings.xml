@@ -955,6 +955,7 @@
 
     <!-- Search -->
     <string name="search_cd">Search</string>
+    <string name="fixed_dock_hint">The glass navigation bar stays visible with Search.</string>
     <string name="search_clear_cd">Clear</string>
     <string name="search_voice_cd">Search by voice</string>
     <string name="search_voice_prompt">Speak a song, artist, or album to search</string>
