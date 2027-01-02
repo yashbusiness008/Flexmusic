@@ -1,0 +1,112 @@
+name: FlexMusic device screenshots
+on:
+  push:
+    branches: [preview/dock-52]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: FlexMusic-arm64-debug
+          run-id: 53271237307
+          github-token: ${{ github.token }}
+      - run: |
+          echo 'f4c39014073437fb3f2b73ef5f1db4a7a3973e843f57082536457135587394cd  FlexMusic-arm64-debug.apk' | sha256sum -c -
+          sudo chmod 666 /dev/kvm
+          mkdir captures
+          cat > capture.py <<'PY'
+          import subprocess as sp, time, re, xml.etree.ElementTree as ET
+          def adb(*a):
+              return sp.check_output(['adb',*map(str,a)],timeout=45)
+          def shell(*a): return adb('shell',*a)
+          def shot(name):
+              time.sleep(3)
+              open('captures/'+name+'.png','wb').write(adb('exec-out','screencap','-p'))
+          def tap(x,y):
+              shell('input','tap',x,y)
+              time.sleep(2)
+          def select(name):
+              for i in range(2):
+                  try:
+                      shell('uiautomator','dump','/sdcard/ui.xml')
+                      nodes=list(ET.fromstring(shell('cat','/sdcard/ui.xml')).iter('node'))
+                      print([n.get('text') or n.get('content-desc') for n in nodes if n.get('text') or n.get('content-desc')][:12])
+                      for n in nodes:
+                          if name in (n.get('text','').lower(),n.get('content-desc','').lower()):
+                              a,b,c,d=map(int,re.findall(r'\d+',n.get('bounds')))
+                              tap((a+c)//2,(b+d)//2)
+                              return True
+                  except Exception as e: print(e)
+                  time.sleep(1)
+              return False
+          pkg='com.flexmusic.app'
+          def start():
+              shell('monkey','-p',pkg,'-c','android.intent.category.LAUNCHER',1)
+              time.sleep(8)
+          print(shell('getprop','ro.product.cpu.abilist'))
+          shell('wm','size','1080x2280')
+          shell('wm','density','420')
+          shell('wm','dismiss-keyguard')
+          shell('cmd','uimode','night','yes')
+          shell('settings','put','system','screen_off_timeout','1800000')
+          print(adb('install','-g','FlexMusic-arm64-debug.apk'))
+          start()
+          shot('Welcome')
+          shell('am','force-stop',pkg)
+          sp.run(['adb','shell','run-as',pkg,'mkdir','-p','shared_prefs'])
+          sp.run(['adb','shell','-T','run-as',pkg,'tee','shared_prefs/first_wave.xml'],input=b'<map><string name="step">done</string></map>',check=True)
+          start()
+          shot('Sign-in')
+          select('deny')
+          select('continue as guest')
+          time.sleep(4)
+          if select('deny'): select('continue as guest')
+          time.sleep(5)
+          select('ok, thanks')
+          shot('Home')
+          if select('continue as guest'): select('ok, thanks')
+          time.sleep(4)
+          shot('Feed')
+          shell('cmd','uimode','night','no')
+          time.sleep(4)
+          shot('Light')
+          def scroll():
+              shell('input','swipe',545,1710,550,590,380)
+              time.sleep(2)
+          scroll()
+          scroll()
+          shot('Scrolled')
+          if not select('stats'): tap(443,2100)
+          shot('Stats')
+          if not select('library'): tap(703,2100)
+          shot('Library')
+          if not select('feed'): tap(179,2100)
+          shot('Returned')
+          shell('wm','density','540')
+          time.sleep(6)
+          scroll()
+          shot('Compact')
+          if not select('search'): tap(949,2060)
+          shot('Search')
+          shell('wm','density','reset')
+          PY
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio
+          script: python -u capture.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device-screens
+          path: captures/*.png
+          retention-days: 1
