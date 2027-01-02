@@ -205,32 +205,30 @@ internal fun relativeTime(context: android.content.Context, uts: String?): Strin
 internal fun ExpressiveGreetingHeader(
     greeting: String,
     formattedDate: String,
+    onDownloads: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = greeting,
-            style = MaterialTheme.typography.headlineLarge.copy(
-                fontSize = 32.sp,
-                lineHeight = 38.sp,
-                letterSpacing = if (LocalIosTheme.current) 0.sp else (-0.5).sp,
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-
-        if (formattedDate.isNotBlank()) {
-            Text(
-                text = if (LocalIosTheme.current) formattedDate else formattedDate.uppercase(),
-                style = if (LocalIosTheme.current) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.labelSmall.copy(
-                    letterSpacing = 1.3.sp,
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
-            )
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            if (formattedDate.isNotBlank()) {
+                Text(formattedDate.uppercase(), color = colors.primary,
+                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.4.sp),
+                    fontWeight = FontWeight.Bold)
+            }
+            Text(greeting, color = colors.onSurface, fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.headlineLarge.copy(letterSpacing = (-.9).sp))
+        }
+        androidx.compose.material3.IconButton(
+            onClick = onDownloads,
+            modifier = Modifier.size(48.dp).background(colors.surfaceContainerHigh.copy(alpha = .8f), CircleShape)
+                .border(1.dp, colors.outlineVariant.copy(alpha = .5f), CircleShape),
+        ) {
+            androidx.compose.material3.Icon(Icons.Rounded.Download, stringResource(R.string.orbit_saved),
+                tint = colors.onSurface, modifier = Modifier.size(22.dp))
         }
     }
 }
@@ -494,93 +492,35 @@ internal fun PinnedChipsBar(
     if (chips.isEmpty()) return
     val haptics = LocalHapticFeedback.current
 
-    Surface(
-        shape = SkinCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+    val colors = MaterialTheme.colorScheme
+    LazyRow(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        LazyRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // 1. (All) button chip at index 0
-            item(key = "chip_all") {
-                val isAllSelected = selectedChip == null
-                val bgColor by androidx.compose.animation.animateColorAsState(
-                    targetValue = if (isAllSelected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
-                    label = "allTabBg",
-                )
-                val textColor by androidx.compose.animation.animateColorAsState(
-                    targetValue = if (isAllSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                    label = "allTabText",
-                )
-
-                Surface(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onChipClick(null)
-                    },
-                    shape = SkinCornerShape(16.dp),
-                    color = bgColor,
-                    modifier = Modifier.height(38.dp),
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .padding(horizontal = 16.dp),
-                    ) {
-                        Text(
-                            text = "All",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (isAllSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = textColor,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-
-            // 2. The mood / activity chips
-            items(chips, key = { it.title }, contentType = { "filter_chip" }) { chip ->
-                val isSelected = selectedChip == chip || selectedChip?.title.equals(chip.title, ignoreCase = true)
-                val bgColor by androidx.compose.animation.animateColorAsState(
-                    targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
-                    label = "tabBg",
-                )
-                val textColor by androidx.compose.animation.animateColorAsState(
-                    targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                    label = "tabText",
-                )
-
-                Surface(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onChipClick(chip)
-                    },
-                    shape = SkinCornerShape(16.dp),
-                    color = bgColor,
-                    modifier = Modifier.height(38.dp),
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .padding(horizontal = 14.dp),
-                    ) {
-                        Text(
-                            text = chip.title,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = textColor,
-                            maxLines = 1,
-                        )
-                    }
+        items(chips.size + 1) { index ->
+            val chip = chips.getOrNull(index - 1)
+            val active = selectedChip?.title == chip?.title
+            val fill by androidx.compose.animation.animateColorAsState(
+                if (active) colors.primary else colors.surfaceContainerHigh.copy(alpha = .66f),
+                label = "filterFill",
+            )
+            Surface(
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onChipClick(chip)
+                },
+                shape = CircleShape,
+                color = fill,
+                modifier = Modifier.height(40.dp),
+            ) {
+                Box(Modifier.fillMaxHeight().padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                    Text(chip?.title ?: stringResource(R.string.pl_filter_all),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        color = if (active) colors.onPrimary else colors.onSurface,
+                        maxLines = 1)
                 }
             }
         }

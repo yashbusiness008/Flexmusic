@@ -816,6 +816,7 @@ fun FeedScreen(
                                 ExpressiveGreetingHeader(
                                     greeting = greeting,
                                     formattedDate = formattedDate,
+                                    onDownloads = onOpenDownloads,
                                 )
                             }
                         }
@@ -827,6 +828,7 @@ fun FeedScreen(
                                     artistAlbumNavigator.openAlbum(album.title, ArtistHelper.primaryArtist(album.author), album.id)
                                 },
                                 onTrack = { index -> viewModel.playTracksQueue(currentQuickPicks, index, "Quick picks") },
+                                onMenu = { menuTrack = it },
                                 onLaunch = {
                                     if (currentQuickPicks.isEmpty() || "quick_picks" !in orderedFeedSections) onOpenSearch()
                                     else viewModel.playTracksQueue(currentQuickPicks.shuffled(), 0, "Pink Orbit")
