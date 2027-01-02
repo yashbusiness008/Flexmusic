@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -75,8 +74,6 @@ import androidx.compose.material.icons.rounded.PersonRemove
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SmartDisplay
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -156,6 +153,46 @@ import androidx.compose.ui.graphics.SolidColor
 
 
 private val SearchHeaderShape @Composable @ReadOnlyComposable get() = SkinCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
+
+private val genreArt = listOf(
+    R.drawable.flex_bloom, R.drawable.wrapped_night_rider_bg, R.drawable.orbit_vinyl,
+    R.drawable.flex_woods, R.drawable.flex_orbit, R.drawable.orbit_dusk,
+    R.drawable.wrapped_sun_bringer_bg,
+)
+
+@Composable
+private fun GenreTiles(onSelect: (String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val tones = listOf(colors.primaryContainer, colors.secondaryContainer, colors.tertiaryContainer)
+    val inks = listOf(colors.onPrimaryContainer, colors.onSecondaryContainer, colors.onTertiaryContainer)
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val count = if (maxWidth >= 600.dp) 4 else 2
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            EXPLORE_GENRES.chunked(count).forEachIndexed { row, genres ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    genres.forEachIndexed { col, genre ->
+                        val index = row * count + col
+                        Box(Modifier.weight(1f).height(82.dp).clip(SkinCornerShape(18.dp))
+                            .background(tones[index % tones.size]).clickable { onSelect(genre) }) {
+                            androidx.compose.foundation.Image(
+                                androidx.compose.ui.res.painterResource(genreArt[index % genreArt.size]), null,
+                                Modifier.align(Alignment.BottomEnd).size(62.dp).graphicsLayer {
+                                    rotationZ = 17f
+                                    translationX = 14.dp.toPx()
+                                    translationY = 14.dp.toPx()
+                                }.clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop,
+                            )
+                            Text(genre, Modifier.padding(start = 12.dp, top = 12.dp, end = 7.dp),
+                                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                                color = inks[index % inks.size], maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    repeat(count - genres.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
 
 private val EXPLORE_GENRES = listOf(
     "Pop", "Rock", "Hip-Hop", "Lo-Fi", "Electronic", "Indie",
@@ -567,26 +604,9 @@ fun SearchScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    EXPLORE_GENRES.forEach { genre ->
-                                        AssistChip(
-                                            onClick = {
-                                                focusManager.clearFocus()
-                                                viewModel.executeSearch(genre)
-                                            },
-                                            label = { Text(genre, style = MaterialTheme.typography.labelLarge) },
-                                            colors = AssistChipDefaults.assistChipColors(
-                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                                labelColor = MaterialTheme.colorScheme.onSurface,
-                                            ),
-                                            shape = SkinCornerShape(12.dp),
-                                            border = null,
-                                        )
-                                    }
+                                GenreTiles { genre ->
+                                    focusManager.clearFocus()
+                                    viewModel.executeSearch(genre)
                                 }
                             }
                         }

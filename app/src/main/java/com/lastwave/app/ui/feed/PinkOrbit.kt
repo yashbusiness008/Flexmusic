@@ -10,6 +10,13 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.FormatListBulleted
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import com.lastwave.app.ui.wrapped.components.Xp
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -60,6 +67,7 @@ internal fun PinkOrbit(
     val downloads = stringResource(R.string.orbit_saved)
     val mix = stringResource(if (tracks.isEmpty()) R.string.orbit_find else R.string.orbit_mix)
     val colors = MaterialTheme.colorScheme
+    val grid = rememberSaveable { mutableStateOf(true) }
     val featured = albums.take(5)
     val pager = rememberPagerState { featured.size + 2 }
     Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp)) {
@@ -71,8 +79,7 @@ internal fun PinkOrbit(
         ) { page ->
             val album = featured.getOrNull(page - 1)
             when {
-                page == 0 -> CoverCard("Pink Orbit", mix, R.drawable.flex_orbit, null,
-                    if (tracks.isEmpty()) Icons.Rounded.Search else Icons.Rounded.PlayArrow, onLaunch)
+                page == 0 -> OrbitMix(tracks, mix, onLaunch)
                 album != null -> CoverCard(album.title,
                     album.author?.let(ArtistHelper::primaryArtist) ?: releases,
                     null, album.artworkUrl, Icons.Rounded.ArrowForward) { onAlbum(album) }
@@ -90,10 +97,20 @@ internal fun PinkOrbit(
         }
         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp).heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(34.dp).background(colors.primaryContainer, Xp.cookie12()),
+                contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.GraphicEq, null, Modifier.size(19.dp), tint = colors.onPrimaryContainer)
+            }
+            Spacer(Modifier.width(10.dp))
             Text(stringResource(if (tracks.isEmpty()) R.string.feed_discover else R.string.feed_quick_picks),
                 modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold)
             if (tracks.isNotEmpty()) {
+                IconButton(onClick = { grid.value = !grid.value }) {
+                    Icon(if (grid.value) Icons.Rounded.FormatListBulleted else Icons.Rounded.Apps,
+                        stringResource(if (grid.value) R.string.local_view_list_cd else R.string.local_view_grid_cd),
+                        tint = colors.onSurface)
+                }
                 IconButton(onClick = onLaunch) {
                     Icon(Icons.Rounded.Shuffle, stringResource(R.string.feed_shuffle), tint = colors.primary)
                 }
@@ -107,15 +124,18 @@ internal fun PinkOrbit(
                 item { Shortcut(releases, R.drawable.orbit_dusk, onReleases) }
             }
         } else {
-            val picks = tracks.take(12).chunked(3)
+            val pageSize = if (grid.value) 9 else 3
+            val picks = tracks.take(27).chunked(pageSize)
             val songs = rememberPagerState { picks.size }
             HorizontalPager(state = songs, pageSpacing = 12.dp,
                 contentPadding = PaddingValues(horizontal = 18.dp), modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top) { page ->
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (grid.value) {
+                    OrbitGrid(picks.getOrNull(page).orEmpty(), page * pageSize, onTrack, onMenu)
+                } else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     picks.getOrNull(page)?.forEachIndexed { position, song ->
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                            .clickable { onTrack(page * 3 + position) }.padding(vertical = 5.dp),
+                            .clickable { onTrack(page * pageSize + position) }.padding(vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             ArtworkImage(song.title, song.artist, song.artworkUrl, Icons.Rounded.Album,
                                 Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)))
@@ -145,12 +165,85 @@ internal fun PinkOrbit(
 }
 
 @Composable
+private fun OrbitMix(tracks: List<YouTubeMusicTrack>, action: String, onLaunch: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(26.dp)
+    val artists = tracks.filter { it.artist.isNotBlank() }.distinctBy { it.artist }.take(3)
+    Box(Modifier.fillMaxWidth().heightIn(min = 204.dp).clip(shape)
+        .border(1.dp, Color.White.copy(alpha = .22f), shape).clickable(onClick = onLaunch)) {
+        Image(painterResource(R.drawable.flex_orbit), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+            .22f to Color.Transparent, .69f to Color.Black.copy(alpha = .5f), 1f to Color.Black.copy(alpha = .92f))))
+        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(18.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                Text("Pink Orbit", color = Color.White, style = MaterialTheme.typography.headlineLarge.copy(
+                    fontFamily = FontFamily(Font(R.font.playfair_display_600_italic)),
+                    fontSize = 36.sp, lineHeight = 44.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (artists.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy((-9).dp)) {
+                            artists.forEach { song ->
+                                ArtworkImage(song.title, song.artist, song.artworkUrl, Icons.Rounded.Album,
+                                    Modifier.size(28.dp).clip(CircleShape).border(1.dp, Color.White, CircleShape))
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(artists.joinToString(" · ") { ArtistHelper.primaryArtist(it.artist) }.ifBlank { action },
+                        color = Color.White, style = MaterialTheme.typography.labelMedium,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Box(Modifier.size(58.dp).background(colors.primaryContainer, Xp.cookie12()),
+                contentAlignment = Alignment.Center) {
+                Icon(if (tracks.isEmpty()) Icons.Rounded.Search else Icons.Rounded.PlayArrow,
+                    action, Modifier.size(28.dp), tint = colors.onPrimaryContainer)
+            }
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun OrbitGrid(
+    tracks: List<YouTubeMusicTrack>, offset: Int, onTrack: (Int) -> Unit, onMenu: (YouTubeMusicTrack) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(top = 5.dp).clip(RoundedCornerShape(23.dp)),
+        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        tracks.chunked(3).forEachIndexed { rowIndex, songs ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                songs.forEachIndexed { column, song ->
+                    val shape = RoundedCornerShape(10.dp)
+                    Box(Modifier.weight(1f).aspectRatio(1.08f).clip(shape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .combinedClickable(
+                            onClickLabel = stringResource(R.string.feed_play_title_cd, song.title),
+                            onLongClickLabel = stringResource(R.string.feed_more_cd, song.title),
+                            onLongClick = { onMenu(song) },
+                            onClick = { onTrack(offset + rowIndex * 3 + column) },
+                        )) {
+                        ArtworkImage(song.title, song.artist, song.artworkUrl, Icons.Rounded.Album, Modifier.matchParentSize())
+                        Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                            .25f to Color.Transparent, 1f to Color.Black.copy(alpha = .9f))))
+                        Text(song.title, Modifier.align(Alignment.BottomStart).padding(9.dp),
+                            color = Color.White, style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                repeat(3 - songs.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
 private fun CoverCard(
     title: String, subtitle: String, image: Int?, url: String?, icon: ImageVector, onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(26.dp)
-    val orbit = image == R.drawable.flex_orbit
-    Box(Modifier.fillMaxWidth().heightIn(min = 205.dp, max = 330.dp).aspectRatio(1.6f).clip(shape)
+    Box(Modifier.fillMaxWidth().heightIn(min = 204.dp).clip(shape)
         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
         .border(1.dp, Color.White.copy(alpha = .23f), shape).clickable(onClick = onClick)) {
         if (image != null) {
@@ -162,11 +255,7 @@ private fun CoverCard(
             .2f to Color.Transparent, 1f to Color.Black.copy(alpha = .8f))))
         Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
             Text(title, color = Color.White,
-                style = if (orbit) MaterialTheme.typography.headlineLarge.copy(
-                    fontFamily = FontFamily(Font(R.font.playfair_display_600_italic)),
-                    fontSize = 38.sp, lineHeight = 48.sp,
-                ) else MaterialTheme.typography.headlineSmall,
-                maxLines = if (orbit) 1 else 2, overflow = TextOverflow.Ellipsis)
+                style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(12.dp))
             Row(Modifier.background(Color.White.copy(alpha = .94f), CircleShape)
                 .padding(horizontal = 16.dp, vertical = 10.dp),

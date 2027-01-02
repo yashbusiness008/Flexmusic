@@ -814,7 +814,9 @@ fun FeedScreen(
                         if (isHeroGreetingVisible) {
                             item(key = "hero_greeting", contentType = "hero_greeting") {
                                 ExpressiveGreetingHeader(
-                                    greeting = greeting,
+                                    greeting = state.feedData.ytAccountName?.trim()?.substringBefore(' ')
+                                        ?.takeIf { it.isNotBlank() && '@' !in it }
+                                        ?.let { "$greeting, $it" } ?: greeting,
                                     formattedDate = formattedDate,
                                     onDownloads = onOpenDownloads,
                                 )
