@@ -406,13 +406,14 @@ internal fun TransportRow(
     // Next looked crushed against the edge. The pill now flexes between a
     // legible floor and its design width; prev/next never clip on any
     // screen size or Android version.
+    val roundPlay = LocalLiquidGlass.current && !ios && com.lastwave.app.ui.skin.LocalSkin.current == null
     val sideSize = if (isTranslucent) 54.dp else 58.dp
     val gapSize = if (isTranslucent) 18.dp else 16.dp
     androidx.compose.foundation.layout.BoxWithConstraints(
         modifier = Modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
     ) {
-        val pillWidth = (maxWidth - sideSize * 2 - gapSize * 2)
+        val pillWidth = if (roundPlay) 68.dp else (maxWidth - sideSize * 2 - gapSize * 2)
             .coerceIn(112.dp, if (isTranslucent) 180.dp else 188.dp)
         Row(
             horizontalArrangement = Arrangement.spacedBy(gapSize, Alignment.CenterHorizontally),
@@ -454,7 +455,7 @@ internal fun TransportRow(
             animationSpec = ExpressiveMotion.spatialSpring(),
             label = "classicPlayCorner",
         )
-        val pillShape = SkinCornerShape(pillCorner)
+        val pillShape = if (roundPlay) CircleShape else SkinCornerShape(pillCorner)
         // Single source of truth for "glass is actually refracting": the
         // container helper returns Transparent only when setting + device
         // capability + backdrop all hold. The old contentColor checked only
@@ -487,7 +488,7 @@ internal fun TransportRow(
             shadowElevation = 0.dp,
             modifier = Modifier
                 .width(pillWidth)
-                .height(if (isTranslucent) 56.dp else 60.dp)
+                .height(if (roundPlay) 68.dp else if (isTranslucent) 56.dp else 60.dp)
                 .playerLikePauseTarget()
                 .graphicsLayer {
                     val s = playScale * playPulse.value

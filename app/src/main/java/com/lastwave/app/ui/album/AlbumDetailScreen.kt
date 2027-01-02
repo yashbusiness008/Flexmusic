@@ -157,6 +157,8 @@ fun AlbumDetailScreen(
     }
 
     val albumData = (uiState as? AlbumUiState.Success)?.data
+    val glassAlbum = com.lastwave.app.ui.theme.LocalLiquidGlass.current &&
+        com.lastwave.app.ui.skin.LocalSkin.current == null
 
     com.lastwave.app.ui.skin.SkinDetailBox(
         modifier = Modifier
@@ -168,6 +170,9 @@ fun AlbumDetailScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .then(if (glassAlbum) Modifier.padding(horizontal = 12.dp)
+                        .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 10.dp)
+                        .clip(RoundedCornerShape(30.dp)) else Modifier)
                     .height(440.dp)
                     .graphicsLayer {
                         translationY = -scrollOffset * 0.45f
@@ -254,16 +259,23 @@ fun AlbumDetailScreen(
                                 .fillMaxWidth()
                                 .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + com.lastwave.app.ui.skin.skinDetailHeroGap())
                                 .padding(horizontal = 4.dp)
-                                .skinDetailFrame(),
+                                .skinDetailFrame()
+                                .then(if (glassAlbum) Modifier
+                                    .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = .90f), RoundedCornerShape(26.dp))
+                                    .padding(horizontal = 12.dp, vertical = 16.dp) else Modifier),
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.Bottom,
                             ) {
-                                Column(modifier = Modifier.weight(1f, fill = false)) {
+                                Column(
+                                    modifier = Modifier.weight(1f, fill = glassAlbum),
+                                    horizontalAlignment = if (glassAlbum) Alignment.CenterHorizontally else Alignment.Start,
+                                ) {
                                     Text(
                                         text = data.title,
+                                        textAlign = if (glassAlbum) TextAlign.Center else TextAlign.Start,
                                         style = MaterialTheme.typography.headlineLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onBackground,
@@ -343,7 +355,7 @@ fun AlbumDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(if (glassAlbum) 8.dp else 14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     FilledTonalIconButton(

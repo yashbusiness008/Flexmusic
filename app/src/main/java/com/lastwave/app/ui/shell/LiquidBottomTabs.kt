@@ -1,5 +1,8 @@
 package com.lastwave.app.ui.shell
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
+
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
 import com.lastwave.app.ui.theme.LocalIosTheme
@@ -509,6 +512,7 @@ internal fun LiquidBottomTabs(
 /** LastWave shell adapter hosting [MainTab] items in [LiquidBottomTabs]. */
 @Composable
 internal fun LiquidBottomTabsBar(
+    onSearch: () -> Unit,
     compact: Boolean,
     backdrop: Backdrop,
     tabs: List<MainTab>,
@@ -534,72 +538,91 @@ internal fun LiquidBottomTabsBar(
             .padding(top = if (compact) 0.dp else 10.dp, bottom = if (compact) 12.dp else 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        LiquidBottomTabs(
-            compact = compact,
-            selectedTabIndex = { selectedIndex },
-            onTabSelected = onScrubSelect,
-            onSelectedTabTapped = onSelect,
-            backdrop = backdrop,
-            tabsCount = tabs.size,
-            isDark = isDark,
-            accentColor = accentColor,
-            blurEnabled = glassCapable,
-            liquidGlassEnabled = glassCapable,
-            collapseProgress = collapseProgress,
-            modifier = Modifier
-                .widthIn(max = if (compact) compactTabsWidth(maxWidth, tabs.size) else 360.dp)
-                .fillMaxWidth()
-                .testTag("liquid_bottom_tabs_bar"),
-        ) {
-            tabs.forEachIndexed { idx, tab ->
-                val selected = selectedIndex == idx
-                val tint = if (selected) accentColor else inactiveColor
-                val label = stringResource(tab.labelRes)
-                LiquidBottomTab(
-                    selected = selected,
-                    onClick = { onSelect(idx) },
-                    index = idx,
-                ) {
-                    val collapse = LocalLiquidTabCollapse.current
-                    Icon(
-                        imageVector = tab.icon(selected),
-                        tabSelected = selected,
-                        contentDescription = null,
-                        tint = tint,
-                        modifier = Modifier
-                            .size(if (compact) 23.dp else 22.dp)
-                            .onGloballyPositioned { coords ->
-                                if (collapse != null && idx == collapse.anchorIndex() && collapse.progress() <= 0.001f) {
-                                    val parent = coords.parentLayoutCoordinates
-                                    if (parent != null && parent.size.height > 0) {
-                                        val iconCenterY = coords.positionInParent().y + coords.size.height * 0.5f
-                                        collapse.onIconOffsetY(parent.size.height * 0.5f - iconCenterY)
+        val splitSearch = compact && maxWidth >= (tabs.size * 64 + 80).dp
+        val railWidth = if (splitSearch) maxWidth - 70.dp else maxWidth
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LiquidBottomTabs(
+                compact = compact,
+                selectedTabIndex = { selectedIndex },
+                onTabSelected = onScrubSelect,
+                onSelectedTabTapped = onSelect,
+                backdrop = backdrop,
+                tabsCount = tabs.size,
+                isDark = isDark,
+                accentColor = accentColor,
+                blurEnabled = glassCapable,
+                liquidGlassEnabled = glassCapable,
+                collapseProgress = collapseProgress,
+                modifier = Modifier
+                    .widthIn(max = if (compact) compactTabsWidth(railWidth, tabs.size) else 360.dp)
+                    .fillMaxWidth()
+                    .testTag("liquid_bottom_tabs_bar"),
+            ) {
+                tabs.forEachIndexed { idx, tab ->
+                    val selected = selectedIndex == idx
+                    val tint = if (selected) accentColor else inactiveColor
+                    val label = stringResource(tab.labelRes)
+                    LiquidBottomTab(
+                        selected = selected,
+                        onClick = { onSelect(idx) },
+                        index = idx,
+                    ) {
+                        val collapse = LocalLiquidTabCollapse.current
+                        Icon(
+                            imageVector = tab.icon(selected),
+                            tabSelected = selected,
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier
+                                .size(if (compact) 23.dp else 22.dp)
+                                .onGloballyPositioned { coords ->
+                                    if (collapse != null && idx == collapse.anchorIndex() && collapse.progress() <= 0.001f) {
+                                        val parent = coords.parentLayoutCoordinates
+                                        if (parent != null && parent.size.height > 0) {
+                                            val iconCenterY = coords.positionInParent().y + coords.size.height * 0.5f
+                                            collapse.onIconOffsetY(parent.size.height * 0.5f - iconCenterY)
+                                        }
                                     }
                                 }
-                            }
-                            .graphicsLayer {
+                                .graphicsLayer {
+                                    if (collapse != null && idx == collapse.anchorIndex()) {
+                                        translationX = collapse.iconTranslationX()
+                                        translationY = collapse.iconTranslationY()
+                                    }
+                                },
+                        )
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = if (compact) 11.sp else MaterialTheme.typography.labelSmall.fontSize,
+                                lineHeight = if (compact) 13.sp else MaterialTheme.typography.labelSmall.lineHeight,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
+                            color = tint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.graphicsLayer {
                                 if (collapse != null && idx == collapse.anchorIndex()) {
-                                    translationX = collapse.iconTranslationX()
-                                    translationY = collapse.iconTranslationY()
+                                    alpha = computeNavCollapseFrame(collapse.progress()).labelAlpha
                                 }
                             },
-                    )
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = if (compact) 11.sp else MaterialTheme.typography.labelSmall.fontSize,
-                            lineHeight = if (compact) 13.sp else MaterialTheme.typography.labelSmall.lineHeight,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        ),
-                        color = tint,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.graphicsLayer {
-                            if (collapse != null && idx == collapse.anchorIndex()) {
-                                alpha = computeNavCollapseFrame(collapse.progress()).labelAlpha
-                            }
-                        },
-                    )
+                        )
+                    }
+                }
+            }
+            if (splitSearch) {
+                androidx.compose.material3.Surface(
+                    onClick = onSearch,
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .94f),
+                    contentColor = MaterialTheme.colorScheme.primary,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .4f)),
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.size(60.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.Icon(Icons.Rounded.Search, stringResource(com.lastwave.app.R.string.search_cd))
+                    }
                 }
             }
         }

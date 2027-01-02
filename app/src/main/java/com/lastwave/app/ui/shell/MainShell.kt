@@ -624,6 +624,7 @@ fun MainShell(
                             }
                         } else if (useKyantLiquidTabs && navigationBackdrop != null) {
                             LiquidBottomTabsBar(
+                                onSearch = { currentOpenPage(com.lastwave.app.data.skin.SkinNavPage.SEARCH) },
                                 compact = true,
                                 backdrop = navigationBackdrop,
                                 tabs = tabs,

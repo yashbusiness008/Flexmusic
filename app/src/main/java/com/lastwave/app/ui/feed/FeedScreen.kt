@@ -811,11 +811,24 @@ fun FeedScreen(
                     verticalArrangement = Arrangement.Top,
                 ) {
                     if (!state.isChipActive && !allSectionsHidden) {
+                        if (isHeroGreetingVisible) {
+                            item(key = "hero_greeting", contentType = "hero_greeting") {
+                                ExpressiveGreetingHeader(
+                                    greeting = greeting,
+                                    formattedDate = formattedDate,
+                                )
+                            }
+                        }
                         item(key = "flexmusic_orbit", contentType = "orbit") {
                             PinkOrbit(
-                                canPlay = currentQuickPicks.isNotEmpty(),
+                                tracks = if ("quick_picks" in orderedFeedSections) currentQuickPicks else emptyList(),
+                                albums = if ("new_releases" in orderedFeedSections) currentNewReleases else emptyList(),
+                                onAlbum = { album ->
+                                    artistAlbumNavigator.openAlbum(album.title, ArtistHelper.primaryArtist(album.author), album.id)
+                                },
+                                onTrack = { index -> viewModel.playTracksQueue(currentQuickPicks, index, "Quick picks") },
                                 onLaunch = {
-                                    if (currentQuickPicks.isEmpty()) onOpenSearch()
+                                    if (currentQuickPicks.isEmpty() || "quick_picks" !in orderedFeedSections) onOpenSearch()
                                     else viewModel.playTracksQueue(currentQuickPicks.shuffled(), 0, "Pink Orbit")
                                 },
                                 onReleases = onOpenNewReleases,
@@ -932,14 +945,6 @@ fun FeedScreen(
                             }
                         }
                     } else {
-                        if (isHeroGreetingVisible) {
-                            item(key = "hero_greeting", contentType = "hero_greeting") {
-                                ExpressiveGreetingHeader(
-                                    greeting = greeting,
-                                    formattedDate = formattedDate,
-                                )
-                            }
-                        }
                         // Always in the list, so a campaign that arrives late grows in place instead of jumping in.
                         item(key = "sdui_home", contentType = "sdui_home") {
                             SduiSlot("home", PaddingValues(start = 8.dp, end = 8.dp, bottom = 4.dp))
